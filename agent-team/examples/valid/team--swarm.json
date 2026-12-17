@@ -1,0 +1,22 @@
+{
+  "project_id": "prj-demo",
+  "name": "design-review",
+  "orchestration": "swarm",
+  "coordinator": {
+    "instructions": "Compare the reviews, call out disagreements and recommend a next step.",
+    "persona": {
+      "display_name": "Jasiri",
+      "style": "Lead with the recommendation and explain the tradeoffs in plain language.",
+      "avatar": "orbit",
+      "voice": "steady"
+    }
+  },
+  "members": [
+    "adf-aaaaaaaaaaaaaaaaaaaaaaaa",
+    "adf-bbbbbbbbbbbbbbbbbbbbbbbb"
+  ],
+  "limits": {
+    "max_workers_total": 2,
+    "max_concurrent_workers": 2
+  }
+}

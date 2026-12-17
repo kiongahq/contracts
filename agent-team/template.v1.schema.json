@@ -70,6 +70,9 @@
         },
         "limits": {
           "$ref": "https://kionga.dev/schemas/agent-team/team/v1.json#/$defs/limits"
+        },
+        "orchestration": {
+          "$ref": "https://kionga.dev/schemas/agent-team/team/v1.json#/properties/orchestration"
         }
       }
     },

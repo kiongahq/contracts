@@ -64,6 +64,14 @@
     },
     "limits": {
       "$ref": "#/$defs/limits"
+    },
+    "orchestration": {
+      "enum": [
+        "adaptive",
+        "swarm"
+      ],
+      "default": "adaptive",
+      "description": "In adaptive mode the coordinator chooses workers. In swarm mode the gateway starts one worker per member and the coordinator combines their findings."
     }
   },
   "$defs": {
@@ -84,6 +92,9 @@
           "minLength": 1,
           "maxLength": 256,
           "default": "llm"
+        },
+        "persona": {
+          "$ref": "#/$defs/persona"
         }
       }
     },
@@ -116,6 +127,45 @@
           "minimum": 60,
           "maximum": 86400,
           "default": 14400
+        }
+      }
+    },
+    "persona": {
+      "type": "object",
+      "description": "Optional communication style and presentation. A persona grants no authority.",
+      "additionalProperties": false,
+      "properties": {
+        "display_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "\\S",
+          "description": "A label for people. Worker addressing still uses the worker ID or unique agent name."
+        },
+        "style": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200,
+          "pattern": "\\S",
+          "description": "How this agent should communicate while carrying out its role."
+        },
+        "avatar": {
+          "enum": [
+            "orbit",
+            "spark",
+            "wave",
+            "none"
+          ]
+        },
+        "voice": {
+          "enum": [
+            "off",
+            "calm",
+            "bright",
+            "steady"
+          ],
+          "default": "off",
+          "description": "Console speech preset. Playback requires a user action."
         }
       }
     }

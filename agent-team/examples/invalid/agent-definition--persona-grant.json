@@ -1,0 +1,18 @@
+{
+  "target": "agent-definition",
+  "why": "A persona cannot grant access to a tool.",
+  "path": "$.persona",
+  "message": "tools",
+  "document": {
+    "name": "reviewer",
+    "description": "Reviews designs.",
+    "instructions": "Review the plan.",
+    "persona": {
+      "tools": [
+        {
+          "kind": "sandbox"
+        }
+      ]
+    }
+  }
+}
