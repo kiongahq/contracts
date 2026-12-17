@@ -34,6 +34,7 @@ field is added here and released before any writer emits it.
 The schemas check structure only. These rules live in the gateway or the manager:
 definition name uniqueness, member existence, `max_concurrent_workers` not above
 `max_workers_total`, and whether a repository host, image or runtime is allowed.
+For swarms, the gateway must reject `max_workers_total` below the member count.
 
 ## Personas and swarm teams
 
@@ -56,17 +57,23 @@ The team's optional `orchestration` field controls how work starts.
 
 - `adaptive` (default) keeps existing behavior. The coordinator chooses who to
   start and assigns a task to each worker.
-- `swarm` sends the person's input to one worker per member. The gateway must
-  reject teams whose `max_workers_total` cannot cover all members. The coordinator
-  does not count toward that limit. A lower `max_concurrent_workers` queues the
-  remaining workers. The coordinator waits for all worker outcomes, including
-  failures, before synthesizing the reports. It cannot call `spawn_worker` in
-  this mode. Each worker still has only its own tools and workspace.
+- `swarm` starts one worker per member. The gateway frames the same original
+  input for each worker with `source="person" kind="task"`. The coordinator
+  does not count toward `max_workers_total`. A lower `max_concurrent_workers`
+  queues the remaining workers. The swarm coordinator cannot call `spawn_worker`.
+  Each worker still has only its own tools and workspace.
 
 See the [agent example](examples/valid/agent-definition--persona.json) and
 [swarm team example](examples/valid/team--swarm.json). For instance, use a swarm
 to ask an evidence checker and a cost analyst to review the same proposal.
 Use adaptive mode when one worker needs another worker's result before it starts.
+
+The gateway must omit unset `persona`, `persona.voice` and `orchestration` fields
+from stored documents, responses and run snapshots. This applies to both worker
+and coordinator personas. Readers treat an absent voice as `off` and an absent
+orchestration mode as `adaptive`. The gateway hashes the snapshot as stored,
+without inserting these defaults. This preserves legacy snapshot hashes.
+Explicit values, including `off` and `adaptive`, remain part of the snapshot.
 
 Existing definitions, teams and templates need no migration. Release these
 schema additions first, then upgrade the gateway before clients write the new
@@ -126,9 +133,10 @@ says what to work on and grants nothing: no tool, no access and no approval.
 
 ## System prompt assembly
 
-The gateway starts with base rules and role instructions. It then includes the
-role's optional display name and style, followed by the team brief. Only the
-coordinator gets the member list (name and description). The prompt ends with
+The gateway assembles the prompt deterministically. It starts with base rules
+and role instructions. It then includes the role's optional display name and
+style, followed by the team brief. Only the coordinator gets the member list
+(name and description). The prompt ends with
 the required report format covering per-item results, evidence, what was not
 verified and follow-ups. Avatar and voice settings stay out of the prompt.
 
@@ -186,7 +194,15 @@ is then never `pending` on resume.
   never blocks. `agent` must be in the run snapshot.
 - `finish {report}` from a worker hands back to the coordinator. From the coordinator
   it ends the run, and it is refused while workers are live.
-- The coordinator is woken by inbox arrival only. There are no polling turns.
+- In adaptive mode, only inbox arrival wakes an idle coordinator.
+- In swarm mode, the coordinator waits until every member's report or failure
+  reaches its inbox. An inbox message cannot start a swarm coordinator turn
+  while any worker is live. A worker that needs clarification must include
+  the question in its report and finish, since the coordinator cannot answer
+  mid-task. Resuming a worker for follow-up restarts the wait for its report
+  or failure. The coordinator then synthesizes the available reports and
+  identifies any failed contributions.
+- Neither mode uses polling turns.
 
 ## Tool output and previews
 

@@ -140,6 +140,25 @@ def test_definition_workspace_rule_applies_to_both_grants():
     assert errors("agent-definition", resource) == [], "non-sandbox teams need no workspace"
 
 
+@pytest.mark.parametrize("target, fixture, path", [
+    ("agent-definition", "agent-definition--sandbox", "persona.voice"),
+    ("team", "team--stored", "coordinator.persona.voice"),
+])
+def test_stored_records_preserve_omitted_persona_and_orchestration(target, fixture, path):
+    schema = SCHEMAS[target]
+    document = example(fixture)
+    role = document if target == "agent-definition" else document["coordinator"]
+    assert "persona" not in role and not errors(target, document)
+    if target == "team":
+        assert "orchestration" not in document
+        assert "Readers interpret omitted orchestration as adaptive" in schema["description"]
+    assert f"Readers interpret omitted {path} as off" in schema["description"]
+    assert "every defaulted field" not in schema["description"]
+    role["persona"] = {"style": "Give an example."}
+    assert not errors(target, document)
+    assert "voice" not in role["persona"]
+
+
 def test_personas_are_optional_and_consistent_across_roles():
     # Keep each gateway schema independently loadable.
     persona = SCHEMAS["agent-definition"]["$defs"]["persona"]
@@ -416,6 +435,27 @@ def test_research_runs_without_a_sandbox_and_requires_sources():
 
 
 # ---- normative rules ---------------------------------------------------------------
+
+@pytest.mark.parametrize("section, rule", [
+    ("Agent team contract", "For swarms, the gateway must reject max_workers_total below the member count."),
+    ("Personas and swarm teams", "A persona never changes tool grants, approval requirements, routing or budgets."),
+    ("Personas and swarm teams", "The gateway must omit unset persona, persona.voice and orchestration fields"),
+    ("Personas and swarm teams", "The gateway hashes the snapshot as stored, without inserting these defaults."),
+    ("Personas and swarm teams", "Explicit values, including off and adaptive, remain part of the snapshot."),
+    ("Personas and swarm teams", "swarm starts one worker per member."),
+    ("Personas and swarm teams", "The swarm coordinator cannot call spawn_worker."),
+    ("Personas and swarm teams", 'source="person" kind="task"'),
+    ("Coordination", "In adaptive mode, only inbox arrival wakes an idle coordinator."),
+    ("Coordination", "the coordinator waits until every member's report or failure reaches its inbox."),
+    ("Coordination", "An inbox message cannot start a swarm coordinator turn while any worker is live."),
+    ("Coordination", "Resuming a worker for follow-up restarts the wait for its report or failure."),
+    ("System prompt assembly", "The gateway assembles the prompt deterministically."),
+    ("System prompt assembly", "Avatar and voice settings stay out of the prompt."),
+])
+def test_swarm_and_persona_rules(section, rule):
+    chapter = README.split(f"# {section}\n", 1)[1].split("\n## ", 1)[0]
+    assert rule in " ".join(chapter.replace("`", "").split())
+
 
 def crash_table():
     rows = re.findall(r"^\| `(\w+)` \| (re-run|outcome_unknown) \| (yes|no) \|$", README, re.M)
