@@ -1,0 +1,16 @@
+{
+  "target": "team",
+  "why": "The gateway must reject unknown orchestration modes.",
+  "path": "$.orchestration",
+  "message": "swarm",
+  "document": {
+    "name": "design-review",
+    "orchestration": "swarms",
+    "coordinator": {
+      "instructions": "Summarize the reviews."
+    },
+    "members": [
+      "adf-aaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  }
+}

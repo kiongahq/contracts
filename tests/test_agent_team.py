@@ -140,6 +140,78 @@ def test_definition_workspace_rule_applies_to_both_grants():
     assert errors("agent-definition", resource) == [], "non-sandbox teams need no workspace"
 
 
+@pytest.mark.parametrize("target, fixture, path", [
+    ("agent-definition", "agent-definition--sandbox", "persona.voice"),
+    ("team", "team--stored", "coordinator.persona.voice"),
+])
+def test_stored_records_preserve_omitted_persona_and_orchestration(target, fixture, path):
+    schema = SCHEMAS[target]
+    document = example(fixture)
+    role = document if target == "agent-definition" else document["coordinator"]
+    assert "persona" not in role and not errors(target, document)
+    if target == "team":
+        assert "orchestration" not in document
+        assert "Readers interpret omitted orchestration as adaptive" in schema["description"]
+    assert f"Readers interpret omitted {path} as off" in schema["description"]
+    assert "every defaulted field" not in schema["description"]
+    role["persona"] = {"style": "Give an example."}
+    assert not errors(target, document)
+    assert "voice" not in role["persona"]
+
+
+def test_personas_are_optional_and_consistent_across_roles():
+    # Keep each gateway schema independently loadable.
+    persona = SCHEMAS["agent-definition"]["$defs"]["persona"]
+    assert persona == SCHEMAS["team"]["$defs"]["persona"]
+    assert set(persona["properties"]) == {"display_name", "style", "avatar", "voice"}
+    assert persona["properties"]["voice"]["default"] == "off"
+    for target, fixture in (("agent-definition", "agent-definition--create-minimal"), ("team", "team--stored")):
+        document = example(fixture)
+        role = document if target == "agent-definition" else document["coordinator"]
+        assert "persona" not in role and not errors(target, document)
+        for profile in ({}, {"style": "Use plain language."}, {"voice": "off"}):
+            role["persona"] = profile
+            assert not errors(target, document)
+        for profile in (None, "lead", {"tools": []}, {"allow_side_effects": True}):
+            role["persona"] = profile
+            assert errors(target, document)
+
+
+@pytest.mark.parametrize("field, limit", [("display_name", 64), ("style", 1200)])
+def test_persona_text_bounds_count_characters(field, limit):
+    document = example("agent-definition--persona")
+    for value in ("", "   ", None, "🌊" * (limit + 1)):
+        document["persona"][field] = value
+        assert {e.json_path for e in errors("agent-definition", document)} == {f"$.persona.{field}"}
+    for value in ("A", "🌊" * limit):
+        document["persona"][field] = value
+        assert not errors("agent-definition", document)
+
+
+@pytest.mark.parametrize("field, options", [
+    ("avatar", {"orbit", "spark", "wave", "none"}),
+    ("voice", {"off", "calm", "bright", "steady"}),
+])
+def test_persona_presentation_is_limited_to_named_presets(field, options):
+    assert set(SCHEMAS["team"]["$defs"]["persona"]["properties"][field]["enum"]) == options
+    document = example("team--swarm")
+    document["coordinator"]["persona"][field] = "https://example.org/media"
+    assert {e.json_path for e in errors("team", document)} == {f"$.coordinator.persona.{field}"}
+
+
+def test_team_and_template_share_optional_orchestration():
+    assert SCHEMAS["team"]["properties"]["orchestration"]["default"] == "adaptive"
+    template = copy.deepcopy(TEMPLATES["research"])
+    template["agents"][0]["persona"] = example("agent-definition--persona")["persona"]
+    template["team"]["coordinator"]["persona"] = example("team--swarm")["coordinator"]["persona"]
+    for target, document in (("team", example("team--stored")), ("template", template)):
+        team = document["team"] if target == "template" else document
+        assert "orchestration" not in team and not errors(target, document)
+        for mode in ("adaptive", "swarm", "unknown", None):
+            team["orchestration"] = mode
+            assert (errors(target, document) == []) is (mode in ("adaptive", "swarm"))
+
+
 def test_id_prefixes_do_not_collide_with_existing_resources():
     assert SCHEMAS["agent-definition"]["properties"]["id"]["pattern"].startswith("^adf-")
     assert SCHEMAS["team"]["properties"]["id"]["pattern"].startswith("^atm-")
@@ -281,7 +353,7 @@ def test_template_push_instruction_uses_the_short_name():
 
 
 def test_required_templates_exist():
-    assert set(TEMPLATES) == {"code-change", "research"}
+    assert set(TEMPLATES) == {"code-change", "research", "decision-panel"}
     assert TEMPLATES["code-change"]["team"]["members"] == ["bug-fixer", "reviewer"]
     assert TEMPLATES["research"]["team"]["members"] == ["researcher", "writer"]
 
@@ -317,7 +389,11 @@ def test_template_instructions_only_use_tools_the_role_has(name):
     coordinator = template["team"]["coordinator"]["instructions"]
     assert len(coordinator) > 500 and len(template["team"]["brief"]) > 200
     assert not mentions(coordinator, SANDBOX_TOOLS), "the coordinator has no resource tools"
-    assert "spawn_worker" in coordinator and "finish" in coordinator
+    assert "finish" in coordinator
+    if template["team"].get("orchestration") == "swarm":
+        assert "spawn_worker" not in coordinator
+    else:
+        assert "spawn_worker" in coordinator
     for agent in template["agents"]:
         assert agent["name"] in coordinator, "the coordinator must know how to use each member"
         assert len(agent["instructions"]) > 300, agent["name"]
@@ -325,6 +401,20 @@ def test_template_instructions_only_use_tools_the_role_has(name):
         if agent["workspace"] == "none":
             assert not mentions(agent["instructions"], SANDBOX_TOOLS), agent["name"]
         assert "finish" in agent["instructions"], agent["name"]
+
+
+def test_decision_panel_runs_three_distinct_personas_in_parallel_without_grants():
+    template = TEMPLATES["decision-panel"]
+    team = template["team"]
+    assert team["orchestration"] == "swarm"
+    assert team["members"] == ["panel-mentor", "panel-skeptic", "panel-builder"]
+    assert team["limits"]["max_workers_total"] == team["limits"]["max_concurrent_workers"] == 3
+    assert all(a["workspace"] == "none" and a["tools"] == [] for a in template["agents"])
+    profiles = [a["persona"] for a in template["agents"]]
+    assert [(p["display_name"], p["avatar"], p["voice"]) for p in profiles] == [
+        ("Mira", "orbit", "calm"), ("Pax", "spark", "bright"), ("Nori", "wave", "steady")
+    ]
+    assert len({p["style"] for p in profiles}) == 3
 
 
 def test_code_change_verifies_rather_than_trusts():
@@ -345,6 +435,27 @@ def test_research_runs_without_a_sandbox_and_requires_sources():
 
 
 # ---- normative rules ---------------------------------------------------------------
+
+@pytest.mark.parametrize("section, rule", [
+    ("Agent team contract", "For swarms, the gateway must reject max_workers_total below the member count."),
+    ("Personas and swarm teams", "A persona never changes tool grants, approval requirements, routing or budgets."),
+    ("Personas and swarm teams", "The gateway must omit unset persona, persona.voice and orchestration fields"),
+    ("Personas and swarm teams", "The gateway hashes the snapshot as stored, without inserting these defaults."),
+    ("Personas and swarm teams", "Explicit values, including off and adaptive, remain part of the snapshot."),
+    ("Personas and swarm teams", "swarm starts one worker per member."),
+    ("Personas and swarm teams", "The swarm coordinator cannot call spawn_worker."),
+    ("Personas and swarm teams", 'source="person" kind="task"'),
+    ("Coordination", "In adaptive mode, only inbox arrival wakes an idle coordinator."),
+    ("Coordination", "the coordinator waits until every member's report or failure reaches its inbox."),
+    ("Coordination", "An inbox message cannot start a swarm coordinator turn while any worker is live."),
+    ("Coordination", "Resuming a worker for follow-up restarts the wait for its report or failure."),
+    ("System prompt assembly", "The gateway assembles the prompt deterministically."),
+    ("System prompt assembly", "Avatar and voice settings stay out of the prompt."),
+])
+def test_swarm_and_persona_rules(section, rule):
+    chapter = README.split(f"# {section}\n", 1)[1].split("\n## ", 1)[0]
+    assert rule in " ".join(chapter.replace("`", "").split())
+
 
 def crash_table():
     rows = re.findall(r"^\| `(\w+)` \| (re-run|outcome_unknown) \| (yes|no) \|$", README, re.M)
