@@ -400,7 +400,10 @@ Never execute a command on the gateway host. Accept only exit code zero.
 Set `timeout_seconds` to the smaller of 30 and the whole seconds
 remaining before the original run deadline. Refuse dispatch below one
 second. Also bound the request context by the same deadline. Plan authors
-should split long checks. A timeout is uncertain and requires inspection.
+should split long checks. A refusal for insufficient time leaves the
+check unexecuted. Close any undispatched intent under its fence. Keep
+the step verifying and end the run at its original deadline without
+charging a repair or emitting a failed check. A timeout is uncertain and requires inspection.
 An interrupted dispatch with no definitive receipt is uncertain.
 For command verification use only `POST /sandboxes/{id}/exec-once`.
 This additive operation uses the same authentication, isolation and closed
@@ -642,3 +645,5 @@ without enabling routes in existing gateways.
   and emit `step.started` for initial work and every in-place repair.
   For a replacement emit `step.reassigned` followed by `step.started`
   in that transaction, both with the new attempt number.
+  Provider backoff retries and lease resumes keep the current attempt
+  and emit no `step.started`.

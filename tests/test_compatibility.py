@@ -81,9 +81,9 @@ def breaking_changes(old, new, path="#"):
     if "oneOf" in old and "oneOf" in new and old["oneOf"] != new["oneOf"]:
         # Widening even one branch can make a previous match ambiguous.
         found.append(f"{path}: review exclusive alternatives")
-    if isinstance(old.get("additionalProperties"), dict):
+    if isinstance(old.get("additionalProperties"), dict) or old.get("patternProperties"):
         for name in set(new.get("properties", {})) - set(old.get("properties", {})):
-            found.append(f"{path}: review new property {name} replacing typed fallback")
+            found.append(f"{path}: review new property {name} overlapping prior constraints")
     if "multipleOf" in new and old.get("multipleOf") != new["multipleOf"]:
         found.append(f"{path}: multipleOf changed")
     if len(new.get("prefixItems", [])) < len(old.get("prefixItems", [])) and "items" in new:
@@ -371,3 +371,8 @@ def test_removal_exposes_typed_additional_properties():
 def test_typed_fallback_replaced_by_property():
     prior = {"additionalProperties": {"type": "integer"}}
     assert breaking_changes(prior, {**prior, "properties": {"x": {"type": "string"}}})
+
+
+def test_property_can_overlap_a_pattern():
+    prior = {"patternProperties": {"^x": {"type": "integer"}}}
+    assert breaking_changes(prior, {**prior, "properties": {"x": {"const": 3}}})
