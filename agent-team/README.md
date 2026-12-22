@@ -350,8 +350,9 @@ Use `source="platform" kind="message"` for plan readback. Alongside the
 unchanged step definitions, include a progress entry per step with
 `step_id`, current `status` and `attempt` (zero before the first attempt).
 Allowed progress statuses are pending, running, verifying, verified,
-unverified, repairing, failed and skipped. Repairing includes waiting
-for a replacement after a failed check.
+unverified, repairing, failed and skipped. Repairing covers any pending repair
+or reassignment, including context exhaustion. During repair retain the
+last started attempt number. Increment only when the next attempt starts.
 Read progress and definitions from the same persisted revision.
 Never accept these progress fields from the planner. The gateway alone
 determines readiness when admitting work.
@@ -540,7 +541,12 @@ Allow at most one trigger of each kind. An API trigger requires a distinct
 invoke permission on the deployment. Validate a five-field cron expression
 and IANA time zone. Claim a schedule tick once by tenant, deployment and UTC
 instant, with run creation and watermark in the same transaction. Record
-downtime skips without catch-up. A signed webhook uses a secret reference.
+downtime skips without catch-up. For scheduled input the gateway writes
+a JSON object containing only `deployment_id` (the pinned deployment ID)
+and `tick_utc` (the claimed minute in UTC, RFC 3339 with zero seconds
+and Z suffix). For example, `tick_utc` can be `2026-12-22T09:30:00Z`.
+Use the claimed instant even if queued work starts later. Frame the
+object as trigger-input for every recipient. A signed webhook uses a secret reference.
 Verify fresh timestamps, signatures and unique delivery IDs before admission.
 The effective queue_limit defaults to 10, applies only for queue mode and
 rejects new work when full. Invocation does not grant read access. Return

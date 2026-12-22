@@ -83,6 +83,10 @@ def breaking_changes(old, new, path="#"):
         found.append(f"{path}: review exclusive alternatives")
     if "multipleOf" in new and old.get("multipleOf") != new["multipleOf"]:
         found.append(f"{path}: multipleOf changed")
+    if len(new.get("prefixItems", [])) < len(old.get("prefixItems", [])) and "items" in new:
+        found.append(f"{path}: earlier application of items")
+    if closed(new) and set(old.get("patternProperties", {})) - set(new.get("patternProperties", {})):
+        found.append(f"{path}: removed allowed property pattern")
     if len(new.get("prefixItems", [])) > len(old.get("prefixItems", [])):
         found.append(f"{path}: new positional constraint")
     if set(new.get("patternProperties", {})) - set(old.get("patternProperties", {})):
@@ -347,3 +351,9 @@ def test_indirect_tightening_requires_review():
 def test_more_matches_can_exceed_upper_bound():
     assert breaking_changes({"contains": {"const": 1}, "maxContains": 1},
                             {"contains": {}, "maxContains": 1})
+
+
+def test_existing_exceptions_removed():
+    assert breaking_changes({"patternProperties": {"^x": {}}, "additionalProperties": False},
+                            {"additionalProperties": False})
+    assert breaking_changes({"prefixItems": [True], "items": False}, {"items": False})
