@@ -66,6 +66,20 @@ def breaking_changes(old, new, path="#"):
     if not isinstance(old, dict) or not isinstance(new, dict):
         return [] if old == new or new is True else [f"{path}: schema replaced"]
     found = []
+    for key in ("anyOf", "oneOf"):
+        if key in new and key not in old:
+            found.append(f"{path}: added {key}")
+    if "multipleOf" in new and old.get("multipleOf") != new["multipleOf"]:
+        found.append(f"{path}: multipleOf changed")
+    if len(new.get("prefixItems", [])) > len(old.get("prefixItems", [])):
+        found.append(f"{path}: new positional constraint")
+    if set(new.get("patternProperties", {})) - set(old.get("patternProperties", {})):
+        found.append(f"{path}: added property pattern")
+    for key, deps in new.get("dependentRequired", {}).items():
+        if set(deps) - set(old.get("dependentRequired", {}).get(key, [])):
+            found.append(f"{path}: added property dependency")
+    if isinstance(new.get("additionalProperties"), dict) and old.get("additionalProperties", True) is True:
+        found.append(f"{path}: constrained additionalProperties")
     if new.get("uniqueItems") is True and old.get("uniqueItems") is not True:
         found.append(f"{path}: uniqueness required")
     if new.get("$ref") != old.get("$ref"):
@@ -297,7 +311,10 @@ def test_exclusions_and_added_branches_require_review():
                             {"not": {"anyOf": [{"const": "two"}]}})
 
 def test_new_container_constraints_require_review():
-    for constraint in ({"uniqueItems": True}, {"maxContains": 2}, {"minContains": 2},
+    for constraint in ({"anyOf": [{"type": "string"}]}, {"oneOf": [{"const": 1}]},
+                       {"additionalProperties": {"type": "integer"}}, {"prefixItems": [{"const": 1}]},
+                       {"patternProperties": {"a": {"const": 2}}}, {"dependentRequired": {"a": ["b"]}},
+                       {"multipleOf": 2}, {"uniqueItems": True}, {"maxContains": 2}, {"minContains": 2},
                        {"items": {"type": "string"}}, {"contains": {"const": 1}},
                        {"propertyNames": {"pattern": "^a"}}):
         assert breaking_changes({}, constraint)

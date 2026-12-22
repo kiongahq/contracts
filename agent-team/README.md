@@ -146,7 +146,11 @@ replanning separately as `source="platform" kind="step-failed"`.
 The gateway assembles the prompt deterministically. It starts with base rules
 and role instructions. It then includes the role's optional display name and
 style, followed by the team brief. Only the coordinator gets the member list
-(name and description). The prompt ends with
+(name and description). When planning tools are enabled include authorized
+member cards with agent_id, name, description, tool kinds, workspace,
+limits and a reserve boolean. Return the same fields from find_agent.
+Never include credentials, prompts or resource grant references.
+The prompt ends with
 the required report format covering per-item results, evidence, what was not
 verified and follow-ups. For a report_schema step, the closed JSON schema
 replaces the prose format. The gateway instructs the worker to provide only
@@ -335,13 +339,19 @@ Reject stale turns even if the proposed arguments are otherwise valid.
   unchanged. Validate every reference and the revision budget before saving.
 - Planned `spawn_worker {step_id}` accepts the stable string ID of a ready
   step. Resolve the agent and task from the locked plan. Reject overrides.
+  Return the admitted worker ID.
 - `find_agent {need}` accepts a nonblank string of at most 4096 UTF-8
   bytes. Return only accessible snapshot cards. It allocates no worker.
 
+Successful plan changes return the persisted revision and ordered steps.
+Before the next planning turn, supply the current persisted revision and
+ordered steps as framed platform data, including after an interruption.
+Do not reconstruct them by guessing IDs from earlier messages.
+
 A person can save an ordered plan. Only the adaptive coordinator can call
 `set_plan` before work starts or `revise_plan` for untouched steps. Inspect
-the persisted revision after an interrupted plan change. The gateway assigns
-and validates stable IDs, rejects duplicate IDs, forward or missing references,
+the persisted revision after an interrupted plan change. The proposer supplies local step IDs.
+The gateway validates and preserves those IDs without remapping. It rejects duplicate IDs, forward or missing references,
 cycles and agents outside the selected members. A planned `spawn_worker`
 must identify a pending step. In swarm mode derive one independent step per
 member. A supplied swarm plan must match that shape, including member order.
