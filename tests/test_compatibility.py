@@ -69,7 +69,7 @@ def sensitive_reference(node, sensitive=False):
         return False
     if sensitive and "$ref" in node:
         return True
-    return any(sensitive_reference(child, sensitive or key in ("oneOf", "not")
+    return any(sensitive_reference(child, sensitive or key in ("oneOf", "not", "if")
                                    or (key == "contains" and "maxContains" in node))
                for key, child in node.items())
 
@@ -397,7 +397,9 @@ def test_property_can_overlap_a_pattern():
 def test_definition_widening_can_break_exclusions():
     ref = {"$ref": "#/$defs/match"}
     for rule in ({"oneOf": [ref, {"const": 2}]}, {"not": ref},
+                 {"if": ref, "then": {"const": 1}},
                  {"maxContains": 1, "contains": ref}):
-        old = {**rule, "$defs": {"match": {"const": 1}}}
-        assert breaking_changes(old, {**rule, "$defs": {"match": {"type": "integer"}}})
+        old = {**rule, "$defs": {"match": {"enum": [1]}}}
+        findings = breaking_changes(old, {**rule, "$defs": {"match": {"enum": [1, 2]}}})
+        assert any("non-monotone constraints" in item for item in findings)
         assert not breaking_changes(old, old)
