@@ -120,10 +120,14 @@ def breaking_changes(old, new, path="#"):
                 or old.get("type") != "object" or "type" not in old.get("required", []) or not prior or not added
                 or any(value in prior for value in added)):
             found.append(f"{path}: conditional may affect existing instances")
-    # An extra alternative under negation rejects more instances.
-    if isinstance(old.get("not"), dict) and isinstance(new.get("not"), dict):
-        if len(new["not"].get("anyOf", [])) > len(old["not"].get("anyOf", [])):
-            found.append(f"{path}/not/anyOf: new exclusion added")
+    # Negation reverses compatibility. Require review for new or
+    # changed exclusions, including replacement of an alternative in place.
+    if "not" in new and ("not" not in old or old["not"] != new["not"]):
+        found.append(f"{path}/not: new or changed exclusion")
+    if "if" in old and "if" in new:
+        for branch in ("then", "else"):
+            if branch in new and branch not in old and new[branch] not in (True, {}):
+                found.append(f"{path}/{branch}: new conditional branch")
     for key in CHILD_SCHEMAS:
         if key in new and key in old:
             found += breaking_changes(old[key], new[key], f"{path}/{key}")
@@ -277,3 +281,10 @@ def test_new_excluded_alternative_is_breaking():
     old = {"else": {"not": {"anyOf": [{"required": ["step_id"]}]}}}
     new = {"else": {"not": {"anyOf": [{"required": ["step_id"]}, {"required": ["attempt"]}]}}}
     assert breaking_changes(old, new)
+
+def test_exclusions_and_added_branches_require_review():
+    old = {"type": "object", "if": {"required": ["kind"]}}
+    for key in ("then", "else", "not"):
+        assert breaking_changes(old, {**old, key: {"required": ["new"]}})
+    assert breaking_changes({"not": {"anyOf": [{"const": "one"}]}},
+                            {"not": {"anyOf": [{"const": "two"}]}})

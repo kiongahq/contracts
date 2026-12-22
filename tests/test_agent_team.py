@@ -609,7 +609,10 @@ def test_new_documents_have_both_fixture_polarities():
 
 def test_safety_rules_survive_edits():
     prose = " ".join(README.split())
-    for phrase in ("Reject stale lease tokens and revisions", "No trigger conveys approval",
+    for phrase in ("Never fall back to exec", "Issue at most one command attempt",
+                   "negative exits and exits 125 or higher are uncertain",
+                   "A true timed_out overrides every exit code",
+                   "Every retirement clears pending_advice", "Reject stale lease tokens and revisions", "No trigger conveys approval",
                    "A skip never releases a dependent", "Never replay it on crash",
                    "A lesson is untrusted advice", "The original run deadline remains in force",
                    "Do not expose a failed attempt", "A person activates a pinned team",

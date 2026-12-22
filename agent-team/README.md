@@ -291,7 +291,9 @@ and recovery settings when serializing, editing and hashing a snapshot. Apply
 defaults at execution time. A legacy adaptive run without a plan retains its
 existing behavior. Legacy swarms without a plan or explicit recovery
 settings keep their existing fan-out and hand-back behavior. Derived
-unchecked steps do not silently enable automatic repairs.
+unchecked steps do not silently enable automatic repairs. Legacy runs
+without a saved or accepted plan retain follow-up messages to completed
+workers. Their ordinary hand-back does not mark a step accepted.
 
 | Document | Purpose |
 | --- | --- |
@@ -338,6 +340,8 @@ Only the accepted immutable report is passed, never a workspace or a diff.
 A message cannot reopen an accepted step (verified or unverified) or overwrite its accepted output.
 Further work needs a distinct successor step. Frame saved step tasks as
 source="coordinator" kind="task", including all revise_plan text.
+This rule also applies to saved tasks in a swarm. Frame the original
+human or deployment input separately with its original provenance.
 Every step.failed event must include the error.
 
 ### Checks and recovery
@@ -359,7 +363,9 @@ The gateway must fence and record intent before a single POST. Disable
 HTTP retries, redirects and proxy replay. Older managers may reject this
 operation. Never fall back to exec. Without a durable, complete result
 require inspection. Timeouts, negative exits and exits 125 or higher
-are uncertain. Ordinary exits 1 through 124 fail the check. Never
+are uncertain. A true timed_out overrides every exit code. A true
+truncated means output was capped and does not change the exit verdict
+when the receipt itself is complete. Ordinary exits 1 through 124 fail the check. Never
 forward output as instructions. This operation cannot deduplicate two
 separate submissions. Release the contract and upgrade managers before
 enabling a gateway caller.
@@ -449,6 +455,7 @@ review it with current write and source access. No machine principal,
 worker or model may keep its own proposal. A proposed edit invalidates stale decisions.
 Retire at lineage overflow before adding the 65th distinct run, record the
 overflow in audit and never drop a source to reactivate advice.
+Every retirement clears pending_advice in the same transaction.
 
 Select at most five active lessons. Check scope and source access before
 ranking and delivery. Prefer known exact signatures, then task similarity
