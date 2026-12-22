@@ -529,8 +529,9 @@ ranking and delivery. Prefer known exact signatures, then task similarity
 when available. Do not pretend a future error code is known. Deliver a
 fresh platform frame with kind `lesson`. A lesson is untrusted advice,
 grants nothing and cannot change instructions, checks or approvals.
-Track first-attempt verification once per use. Retire automatically when
-at least six of the last ten completed uses fail. After three occurrences
+Track first-attempt verification once per use. Retire automatically only when
+the window contains ten completed uses and at least six of them failed.
+After three occurrences
 suggest a check for a person to consider. Never install one automatically.
 
 ### Deployment

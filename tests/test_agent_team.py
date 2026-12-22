@@ -746,3 +746,12 @@ def test_single_attempt_uses_existing_closed_exec_bodies():
     assert checks == [{"method": "POST", "path": "/sandboxes/{id}/exec-once",
                        "request": "#/$defs/exec_request", "response": "#/$defs/exec_response"}]
     assert SANDBOX["$defs"]["exec_response"]["additionalProperties"] is False
+
+
+def test_lesson_retirement_requires_a_full_window():
+    rule = ("Retire automatically only when the window contains ten completed uses "
+            "and at least six of them failed.")
+    window = SCHEMAS["team-lesson"]["properties"]["last_ten"]
+    assert window["maxItems"] == 10
+    assert rule in window["description"]
+    assert rule in " ".join(README.split())
