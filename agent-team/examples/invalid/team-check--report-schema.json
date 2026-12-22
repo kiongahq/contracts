@@ -1,0 +1,21 @@
+{
+  "target": "team-check",
+  "why": "Reject invalid report_schema parameters.",
+  "path": "$.schema.additionalProperties",
+  "message": "False was expected",
+  "document": {
+    "kind": "report_schema",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "count"
+      ],
+      "additionalProperties": true
+    }
+  }
+}

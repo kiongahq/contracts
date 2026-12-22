@@ -1,0 +1,33 @@
+{
+  "target": "team-step",
+  "why": "Dependencies cannot repeat.",
+  "path": "$.depends_on",
+  "message": "non-unique",
+  "document": {
+    "id": "evidence",
+    "title": "Collect evidence",
+    "agent_id": "adf-aaaaaaaaaaaaaaaaaaaaaaaa",
+    "task": "Count reviewed entries.",
+    "checks": [
+      {
+        "kind": "report_schema",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "count"
+          ],
+          "additionalProperties": false
+        }
+      }
+    ],
+    "depends_on": [
+      "x",
+      "x"
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": "atl-aaaaaaaaaaaaaaaaaaaaaaaa",
+  "project_id": "prj-demo",
+  "team_id": "atm-aaaaaaaaaaaaaaaaaaaaaaaa",
+  "revision": 1,
+  "signature": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "advice": "Include the record count.",
+  "state": "proposed",
+  "uses": 0,
+  "passes": 0
+}

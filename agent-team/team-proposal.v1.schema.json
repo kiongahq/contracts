@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kionga.dev/schemas/agent-team/team-proposal/v1.json",
+  "title": "Unsaved team suggestion using names before IDs exist",
+  "type": "object",
+  "required": [
+    "source",
+    "members",
+    "missing_roles",
+    "orchestration",
+    "plan"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "enum": [
+        "template",
+        "model"
+      ]
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^adf-[a-f0-9]{24}$"
+      },
+      "minItems": 0,
+      "maxItems": 16,
+      "uniqueItems": true
+    },
+    "missing_roles": {
+      "type": "array",
+      "items": {
+        "$ref": "https://kionga.dev/schemas/agent-team/agent-draft/v1.json"
+      },
+      "minItems": 0,
+      "maxItems": 16,
+      "uniqueItems": true
+    },
+    "orchestration": {
+      "enum": [
+        "adaptive",
+        "swarm"
+      ]
+    },
+    "plan": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "title",
+          "agent_name",
+          "task"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "\\S"
+          },
+          "agent_name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,62}$"
+          },
+          "task": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "pattern": "\\S"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "https://kionga.dev/schemas/agent-team/team-check/v1.json"
+            },
+            "minItems": 0,
+            "maxItems": 8,
+            "uniqueItems": true
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 49
+            },
+            "minItems": 0,
+            "maxItems": 49,
+            "uniqueItems": true
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 50,
+      "uniqueItems": true
+    }
+  }
+}

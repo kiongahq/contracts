@@ -1,0 +1,31 @@
+{
+  "target": "team-proposal",
+  "why": "A proposal must include a step.",
+  "path": "$.plan",
+  "message": "non-empty",
+  "document": {
+    "source": "template",
+    "members": [],
+    "missing_roles": [
+      {
+        "display_name": "Reviewer",
+        "definition": {
+          "name": "reviewer",
+          "description": "Review evidence.",
+          "instructions": "Report gaps.",
+          "tools": []
+        },
+        "source": "template",
+        "authority": {
+          "allowed": [],
+          "denied": [
+            "External actions"
+          ],
+          "approval": []
+        }
+      }
+    ],
+    "orchestration": "adaptive",
+    "plan": []
+  }
+}

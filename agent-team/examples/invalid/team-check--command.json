@@ -1,0 +1,10 @@
+{
+  "target": "team-check",
+  "why": "Reject invalid command parameters.",
+  "path": "$.argv",
+  "message": "non-empty",
+  "document": {
+    "kind": "command",
+    "argv": []
+  }
+}

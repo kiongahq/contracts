@@ -1,0 +1,36 @@
+{
+  "id": "atd-aaaaaaaaaaaaaaaaaaaaaaaa",
+  "project_id": "prj-demo",
+  "team_id": "atm-aaaaaaaaaaaaaaaaaaaaaaaa",
+  "revision": 1,
+  "team_revision": 2,
+  "agents": [
+    {
+      "agent_id": "adf-aaaaaaaaaaaaaaaaaaaaaaaa",
+      "revision": 3
+    }
+  ],
+  "snapshot_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "activated_by": "operator",
+  "state": "active",
+  "triggers": [
+    {
+      "kind": "api"
+    },
+    {
+      "kind": "schedule",
+      "cron": "0 8 * * *",
+      "timezone": "UTC"
+    },
+    {
+      "kind": "webhook",
+      "secret_ref": "sec-example"
+    }
+  ],
+  "limits": {
+    "concurrent": 1,
+    "on_busy": "skip",
+    "runs_per_day": 4,
+    "tokens_per_day": 10000
+  }
+}

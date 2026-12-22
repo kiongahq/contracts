@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kionga.dev/schemas/agent-team/team-lesson/v1.json",
+  "title": "Team-scoped recovery advice",
+  "type": "object",
+  "required": [
+    "id",
+    "project_id",
+    "team_id",
+    "revision",
+    "signature",
+    "advice",
+    "state",
+    "uses",
+    "passes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^atl-[a-f0-9]{24}$"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "\\S"
+    },
+    "team_id": {
+      "type": "string",
+      "pattern": "^atm-[a-f0-9]{24}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "signature": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "advice": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600,
+      "pattern": "\\S"
+    },
+    "state": {
+      "enum": [
+        "proposed",
+        "active",
+        "retired"
+      ]
+    },
+    "uses": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "passes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "last_ten": {
+      "type": "array",
+      "items": {
+        "type": "boolean"
+      },
+      "maxItems": 10,
+      "description": "First-pass verification outcomes in completion order, oldest first. Retire after six failures in a full window."
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "kind": "command",
+  "argv": [
+    "pytest",
+    "-q"
+  ]
+}

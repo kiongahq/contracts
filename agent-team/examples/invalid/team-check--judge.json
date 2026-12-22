@@ -1,0 +1,11 @@
+{
+  "target": "team-check",
+  "why": "Reject invalid judge parameters.",
+  "path": "$.threshold",
+  "message": "greater than",
+  "document": {
+    "kind": "judge",
+    "rubric": "Cite two independent sources.",
+    "threshold": 2
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "target": "team",
+  "why": "Negative repair limits are invalid.",
+  "path": "$.recovery.max_repairs_per_step",
+  "message": "less than",
+  "document": {
+    "name": "review",
+    "members": [
+      "adf-aaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "coordinator": {
+      "instructions": "Check the report."
+    },
+    "plan": [
+      {
+        "id": "evidence",
+        "title": "Collect evidence",
+        "agent_id": "adf-aaaaaaaaaaaaaaaaaaaaaaaa",
+        "task": "Count reviewed entries.",
+        "checks": [
+          {
+            "kind": "report_schema",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "count": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "count"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ]
+      }
+    ],
+    "reserves": [
+      "adf-bbbbbbbbbbbbbbbbbbbbbbbb"
+    ],
+    "learning": "review",
+    "recovery": {
+      "max_repairs_per_step": -1
+    }
+  }
+}

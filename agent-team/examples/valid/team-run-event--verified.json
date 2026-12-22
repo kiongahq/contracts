@@ -1,0 +1,9 @@
+{
+  "seq": 1,
+  "run_id": "atr-aaaaaaaaaaaaaaaaaaaaaaaa",
+  "ts": "2026-12-22T00:00:00Z",
+  "type": "step.verified",
+  "plan_revision": 1,
+  "step_id": "evidence",
+  "attempt": 1
+}

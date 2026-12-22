@@ -1,0 +1,342 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kionga.dev/schemas/agent-team/team-deployment/v1.json",
+  "title": "Stored deployment metadata with pinned snapshot identity",
+  "type": "object",
+  "required": [
+    "id",
+    "project_id",
+    "team_id",
+    "revision",
+    "team_revision",
+    "agents",
+    "snapshot_hash",
+    "activated_by",
+    "state",
+    "triggers",
+    "limits"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^atd-[a-f0-9]{24}$"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "\\S"
+    },
+    "team_id": {
+      "type": "string",
+      "pattern": "^atm-[a-f0-9]{24}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "team_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "agents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "agent_id",
+          "revision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "pattern": "^adf-[a-f0-9]{24}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true
+    },
+    "snapshot_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "activated_by": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "\\S"
+    },
+    "state": {
+      "enum": [
+        "active",
+        "paused"
+      ]
+    },
+    "pause_reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "\\S"
+    },
+    "triggers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "api",
+              "schedule",
+              "webhook"
+            ]
+          },
+          "cron": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "\\S"
+          },
+          "timezone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "secret_ref": {
+            "type": "string",
+            "pattern": "^sec-[a-z0-9-]{1,64}$"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "api"
+                }
+              }
+            },
+            "then": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "cron"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "timezone"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "secret_ref"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "schedule"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "cron",
+                "timezone"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "secret_ref"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "webhook"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "secret_ref"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "cron"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "timezone"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 3,
+      "uniqueItems": true,
+      "allOf": [
+        {
+          "contains": {
+            "properties": {
+              "kind": {
+                "const": "api"
+              }
+            }
+          },
+          "minContains": 0,
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "properties": {
+              "kind": {
+                "const": "webhook"
+              }
+            }
+          },
+          "minContains": 0,
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "properties": {
+              "kind": {
+                "const": "schedule"
+              }
+            }
+          },
+          "minContains": 0,
+          "maxContains": 1
+        }
+      ]
+    },
+    "limits": {
+      "type": "object",
+      "required": [
+        "concurrent",
+        "on_busy",
+        "runs_per_day",
+        "tokens_per_day"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "concurrent": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "on_busy": {
+          "enum": [
+            "queue",
+            "skip"
+          ]
+        },
+        "runs_per_day": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "tokens_per_day": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2000000000
+        }
+      }
+    },
+    "allow_side_effects": {
+      "type": "boolean",
+      "default": false
+    },
+    "require_checks": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "const": "paused"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "pause_reason"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "const": "active"
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "pause_reason"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

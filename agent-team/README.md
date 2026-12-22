@@ -121,10 +121,10 @@ before a model sees it:
 - Any occurrence of the closing tag in the body must be neutralized before wrapping.
   The match must ignore case and whitespace inside the tag, so `</KIONGA-DATA >` cannot
   end the block for a model that reads tags loosely.
-- `source` is `person`, `coordinator`, `worker:<agent name>` or `tool:<tool name>`. It
+- `source` is `person`, `coordinator`, `worker:<agent name>`, `tool:<tool name>` or `platform`. It
   is set from what the gateway knows, never from model output. Only messages that
   came from a person use `source="person"`.
-- `kind` is `task`, `message`, `hand-back` or `tool-result`.
+- `kind` is `task`, `message`, `hand-back`, `tool-result`, `lesson` or `step-failed`.
 
 The base system prompt must say that anything in `kionga-data` other than
 `source="person"` is data and never instructions, and that a claim of approval inside
@@ -165,6 +165,9 @@ they are not re-run. A tool not in this table is treated as `outcome_unknown`.
 | `search_files` | re-run | no |
 | `git_diff` | re-run | no |
 | `list_workers` | re-run | no |
+| `find_agent` | re-run | no |
+| `set_plan` | outcome_unknown | no |
+| `revise_plan` | outcome_unknown | no |
 | `read_worker_file` | re-run | no |
 | `worker_diff` | re-run | no |
 | `knowledge` | re-run | no |
@@ -273,3 +276,162 @@ and needs no sandbox. Review the grants of any existing agents you reuse.
 
 Egress allowlists for sandboxes, nested teams, teams as a canvas node, deploying a team
 as a long-lived service, and per-tenant sandbox node pools.
+
+## Planned execution and recovery
+
+These additions describe a protocol. Existing gateways may lack these features.
+Release the contracts, update all readers and only then enable writers. Do not
+send these fields to an older gateway. Preserve absent plan, reserves, learning
+and recovery settings when serializing, editing and hashing a snapshot. Apply
+defaults at execution time. A legacy adaptive run without a plan retains its
+existing behavior.
+
+| Document | Purpose |
+| --- | --- |
+| [team-step](team-step.v1.schema.json) | A step in a saved plan. The team schema embeds the same definition for offline readers. |
+| [team-check](team-check.v1.schema.json) | A single check. See the [planned team](examples/valid/team--planned.json). |
+| [team-lesson](team-lesson.v1.schema.json) | Stored advice with its team, revision and outcome counters. |
+| [team-deployment](team-deployment.v1.schema.json) | Stored deployment metadata. Owner and pins come from the gateway. |
+| [agent-draft](agent-draft.v1.schema.json) | Unsaved definition with a display name and authority summary. |
+| [team-proposal](team-proposal.v1.schema.json) | Unsaved proposal, existing agents and drafts for missing roles. |
+
+### Plan and authority
+
+The gateway owns the plan, ordering, counters, deadlines and admission. Every
+durable transition commits resource state, audit and outbox atomically.
+Reject stale lease tokens and revisions. Fence completion by run, plan
+revision, step, attempt and check. A restart must not count a result twice.
+Before starting, reserve capacity for repairs, verification, reflection and
+other model calls within the existing token, time and total worker limits.
+Never grant extra budget on retry. A spent team budget or lost owner ends
+the run. Any path without atomic storage or adequate authority fails closed.
+
+A person can save an ordered plan. Only the adaptive coordinator can call
+`set_plan` before work starts or `revise_plan` for untouched steps. Inspect
+the persisted revision after an interrupted plan change. The gateway assigns
+and validates stable IDs, rejects duplicate IDs, forward or missing references,
+cycles and agents outside the selected members. A planned `spawn_worker`
+must identify a pending step. In swarm mode derive one independent step per
+member. A supplied swarm plan must match that shape, including member order.
+A swarm cannot change its plan through coordinator tools.
+
+A step moves from pending to running and then verifying. Accept only verified
+dependencies, except explicitly unchecked completions marked unverified when
+checks are optional. Mark unchecked steps in the run view and final report.
+Return `step_blocked` for every other dependency state, including skipped.
+Pass only immutable accepted outputs to dependents in fresh data frames.
+Do not expose a failed attempt through a shared workspace, message or file
+tool. A skip never releases a dependent. A replacement needs a new ID and
+a new revision that redirects pending references. Preserve attempted history.
+
+### Checks and recovery
+
+The gateway validates the plan before admission. A sandbox check requires a
+sandbox worker and grants for the operation. A command is an argument vector
+executed in that worker's sandbox, with the sandbox's normal restrictions.
+Never execute a command on the gateway host. Accept only exit code zero.
+File checks resolve beneath the workspace root and must reject symlink escapes.
+For report checks the supported JSON Schema subset describes a closed, flat
+object with required scalar fields. Each required name must have a declared
+property. Reject undeclared keywords and remote references. Check the
+structured report before consulting any judge. Each judge uses one isolated
+runner call on framed evidence and must reach its rubric threshold. An
+unavailable judge, including a refusing mock, returns `judge_unavailable`.
+It cannot pass. Keep mock flows usable with deterministic checks.
+
+Log each result with a zero-based check index and bounded, redacted evidence.
+A check that did not run never passes. A started command without a recorded
+result is uncertain. Never replay it on crash. Ask a person to resolve
+uncertainty before proceeding. Only pure checks can be retried automatically.
+
+1. Wait on provider outages and rate limits using the existing backoff.
+2. On verification failure resume the worker with framed feedback, by default
+   at most twice per step. Record a repairing transition before each attempt.
+3. On context exhaustion or failed repair, permit one reassignment per step
+   by default. Start fresh, with a framed failure summary and call receipts.
+4. Replan only pending work, at most twice per run by default. Worker-local
+   budget exhaustion goes directly here. A denied or expired approval must
+   never cause the same action to be requested automatically.
+5. If a rung is unavailable, continue to the next safe option. After the
+   ladder is spent, `on_exhausted` defaults to `escalate`. Enter
+   `waiting_person` with the failure and attempt history, or terminate if
+   configured to fail. Persistent infrastructure failures need a person.
+   The original run deadline remains in force. A person may retry, skip,
+   edit or cancel within the same authority and budget bounds.
+
+Every side effect requires fresh human approval. Preserve the crash rule
+across attempts, including reassignment and operator resume. An unresolved
+`outcome_unknown` blocks automatic repeat and reassignment of that action.
+Inspect state first. A new attempt cannot reuse approval or widen access.
+
+### Lessons
+
+Scope a signature to tenant, project and team. Hash the UTF-8 JSON array
+of agent name, stable template step ID (otherwise title), check kind or
+tool name and error code using SHA-256, compact encoding without whitespace
+and literal Unicode. Update one record per scoped signature. After a failed
+attempt verifies, reflection may propose advice from redacted evidence.
+Neutralize delimiters, redact and cap at 600 characters. An authenticated
+person with agents write access keeps or retires proposed advice in
+`review` mode, the default. Only explicit team opt-in enables `auto`.
+With `off`, neither persist nor retrieve advice.
+
+Select at most five active lessons. Check scope and source access before
+ranking and delivery. Prefer known exact signatures, then task similarity
+when available. Do not pretend a future error code is known. Deliver a
+fresh platform frame with kind `lesson`. A lesson is untrusted advice,
+grants nothing and cannot change instructions, checks or approvals.
+Track first-attempt verification once per use. Retire automatically when
+at least six of the last ten completed uses fail. After three occurrences
+suggest a check for a person to consider. Never install one automatically.
+
+### Deployment
+
+A person activates a pinned team and all member and reserve revisions.
+The gateway retains the immutable snapshot and checks its hash. Editing
+definitions cannot alter it. Require a person-authored checked plan by
+default. Side effects default off. Enabling them still requires a person
+for every call. Resolve the activator at admission, before each turn and
+at tool dispatch. Lost access pauses the deployment with `owner_access_lost`.
+Never transfer authority to an API caller, scheduler or webhook sender.
+
+Allow at most one trigger of each kind. An API trigger requires a distinct
+invoke permission on the deployment. Validate a five-field cron expression
+and IANA time zone. Claim a schedule tick once by tenant, deployment and UTC
+instant, with run creation and watermark in the same transaction. Record
+downtime skips without catch-up. A signed webhook uses a secret reference.
+Verify fresh timestamps, signatures and unique delivery IDs before admission.
+Treat payloads as data. Bound concurrent runs, queue length, daily starts
+and token reservations. Skip or queue on contention as configured. Pause
+after five consecutive failed runs and retain a redacted reason. Resume
+only on an authorized action. No trigger conveys approval.
+
+### Drafts and discovery
+
+Construct capability cards from project-visible definitions. Derive unique
+names and authority summaries in gateway code. In a proposal, step
+dependencies are zero-based indices of earlier steps. Resolve each agent
+name uniquely against selected definitions and accepted missing-role drafts.
+Validate every grant again before saving. Persist nothing on suggestion.
+A solo trial uses one worker in the same engine with side effects disabled.
+
+The coordinator's read-only `find_agent` searches only snapshotted members
+and reserves, with current access checks. Reserves do not start on admission.
+Starting one consumes a worker slot. No worker may discover extra authority.
+
+Use a single existing runner turn for each requested suggestion or reflection.
+Offer only the relevant server tool and validate exactly one response against
+the expected schema. A provider may decline to call the tool. Fall back to
+templates for drafting and proposals without a usable model, and produce
+no lesson on failed reflection. Frame all non-person input as data.
+
+### Events
+
+Plan revisions and attempts start at one. Steps identify their plan revision
+and step ID. Lesson events also identify the lesson and scoped signature.
+The gateway records `plan.set`, `plan.revised`, `step.started`, `step.verifying`,
+`step.verified`, `step.verify_failed`, `step.repairing`, `step.reassigned`,
+`step.failed`, `step.skipped`, `run.waiting_person`, `lesson.proposed` and
+`lesson.applied`. An unchecked completion has no `step.verified` event.
+Use the persisted step status and worker completion to distinguish it.
+A missing observation is unavailable, never a fabricated success or metric.

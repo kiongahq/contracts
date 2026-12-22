@@ -1,0 +1,23 @@
+{
+  "id": "evidence",
+  "title": "Collect evidence",
+  "agent_id": "adf-aaaaaaaaaaaaaaaaaaaaaaaa",
+  "task": "Count reviewed entries.",
+  "checks": [
+    {
+      "kind": "report_schema",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

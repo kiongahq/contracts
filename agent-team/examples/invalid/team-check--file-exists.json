@@ -1,0 +1,10 @@
+{
+  "target": "team-check",
+  "why": "Reject invalid file_exists parameters.",
+  "path": "$.path",
+  "message": "does not match",
+  "document": {
+    "kind": "file_exists",
+    "path": "../key"
+  }
+}
