@@ -20,8 +20,8 @@ OPEN = {"ingest/step-report.v1.schema.json", "ingest/log-batch.v1.schema.json", 
 # Its nodes, edges and settings are closed (docs/compatibility.md).
 OPEN_ROOT_CLOSED_PARTS = {"agent-graph/v2.schema.json": ("node", "edge", "settings")}
 # Bounds whose increase (upper) or decrease (lower) is a loosening.
-UPPER = ("maximum", "exclusiveMaximum", "maxLength", "maxItems", "maxProperties")
-LOWER = ("minimum", "exclusiveMinimum", "minLength", "minItems", "minProperties")
+UPPER = ("maxContains", "maximum", "exclusiveMaximum", "maxLength", "maxItems", "maxProperties")
+LOWER = ("minContains", "minimum", "exclusiveMinimum", "minLength", "minItems", "minProperties")
 CHILD_MAPS = ("properties", "$defs", "definitions", "patternProperties", "dependentSchemas")
 CHILD_SCHEMAS = ("items", "additionalProperties", "contains", "propertyNames", "if", "then", "else", "not")
 CHILD_LISTS = ("allOf", "anyOf", "oneOf", "prefixItems")
@@ -66,6 +66,13 @@ def breaking_changes(old, new, path="#"):
     if not isinstance(old, dict) or not isinstance(new, dict):
         return [] if old == new or new is True else [f"{path}: schema replaced"]
     found = []
+    if new.get("uniqueItems") is True and old.get("uniqueItems") is not True:
+        found.append(f"{path}: uniqueness required")
+    if new.get("$ref") != old.get("$ref"):
+        found.append(f"{path}: reference changed")
+    for keyword in ("items", "contains", "propertyNames"):
+        if keyword in new and keyword not in old:
+            found.append(f"{path}: added {keyword}")
     if closed(new) and not closed(old):
         found.append(f"{path}: additionalProperties tightened to false")
     for name in sorted(set(new.get("required", [])) - set(old.get("required", []))):
@@ -288,3 +295,10 @@ def test_exclusions_and_added_branches_require_review():
         assert breaking_changes(old, {**old, key: {"required": ["new"]}})
     assert breaking_changes({"not": {"anyOf": [{"const": "one"}]}},
                             {"not": {"anyOf": [{"const": "two"}]}})
+
+def test_new_container_constraints_require_review():
+    for constraint in ({"uniqueItems": True}, {"maxContains": 2}, {"minContains": 2},
+                       {"items": {"type": "string"}}, {"contains": {"const": 1}},
+                       {"propertyNames": {"pattern": "^a"}}):
+        assert breaking_changes({}, constraint)
+    assert breaking_changes({"$ref": "#/$defs/x"}, {"$ref": "#/$defs/y"})
