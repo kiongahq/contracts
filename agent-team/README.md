@@ -349,6 +349,9 @@ ordered steps as framed platform data, including after an interruption.
 Use `source="platform" kind="message"` for plan readback. Alongside the
 unchanged step definitions, include a progress entry per step with
 `step_id`, current `status` and `attempt` (zero before the first attempt).
+Allowed progress statuses are pending, running, verifying, verified,
+unverified, repairing, failed and skipped. Repairing includes waiting
+for a replacement after a failed check.
 Read progress and definitions from the same persisted revision.
 Never accept these progress fields from the planner. The gateway alone
 determines readiness when admitting work.
@@ -617,5 +620,9 @@ without enabling routes in existing gateways.
 - Use team-lesson-decision with current revision and keep, discard or
   retire. Require a proposal for keep or discard. Retirement is final.
 - For a coordinator incident outside a step, run.waiting_person carries
-  plan_revision, status and error without step_id. Record worker_id on
+  plan_revision, status and error without step_id. If no initial plan
+  exists and permitted coordinator retries are exhausted, emit
+  `run.finished` with status `failed` and a safe error. Never invent a
+  plan revision or emit `run.waiting_person` before the first plan.
+  Record worker_id on
   step.started and step.reassigned to identify the assigned worker.

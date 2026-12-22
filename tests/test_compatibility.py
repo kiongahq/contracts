@@ -74,6 +74,8 @@ def breaking_changes(old, new, path="#"):
             found.append(f"{path}: changed {keyword}")
     if new.get("dependentSchemas", {}) != old.get("dependentSchemas", {}):
         found.append(f"{path}: changed dependentSchemas")
+    if "maxContains" in new and new.get("contains") != old.get("contains"):
+        found.append(f"{path}: changed matching schema under maxContains")
     if "contains" in new and new.get("minContains", 1) > old.get("minContains", 1):
         found.append(f"{path}: increased minimum matches")
     if "oneOf" in old and "oneOf" in new and old["oneOf"] != new["oneOf"]:
@@ -340,3 +342,8 @@ def test_indirect_tightening_requires_review():
     assert breaking_changes(old, {"oneOf": old["oneOf"] + [{"type": "integer"}]})
     assert breaking_changes(old, {"oneOf": [{"type": "integer"}, {"const": 2}]})
     assert not breaking_changes(old, old)
+
+
+def test_more_matches_can_exceed_upper_bound():
+    assert breaking_changes({"contains": {"const": 1}, "maxContains": 1},
+                            {"contains": {}, "maxContains": 1})
