@@ -407,7 +407,8 @@ charging a repair or emitting a failed check. On this deadline emit
 `run.finished` with status `failed` and error code `budget_exceeded`.
 A timeout is uncertain and requires inspection. If the run deadline
 expires after dispatch, emit `run.finished` with status `failed` and
-error code `budget_exceeded`. Retain any unresolved command intent as
+error code `budget_exceeded`. Leave the step verifying at expiry.
+Retain any unresolved command or judge intent as
 `outcome_unknown` for inspection. Never infer failure or success of the
 command from the terminal run status. A late receipt cannot revive a run.
 
@@ -418,7 +419,8 @@ on the strength of a lost acknowledgement. A confirmed receipt must
 match the recorded intent. Repeating settlement must not repeat a
 command, charge or event. A failed listing after intent is unavailable,
 never evidence of absence. Only immutable pure checks can be rerun
-after takeover. Keep dependent work blocked until verified.
+after takeover. For steps with checks, keep dependent work blocked until
+verified. The existing exception for explicitly unchecked steps still applies.
 An interrupted dispatch with no definitive receipt is uncertain.
 For command verification use only `POST /sandboxes/{id}/exec-once`.
 This additive operation uses the same authentication, isolation and closed
