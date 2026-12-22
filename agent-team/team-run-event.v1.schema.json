@@ -502,8 +502,7 @@
         "then": {
           "required": [
             "status",
-            "error",
-            "step_id"
+            "error"
           ]
         },
         "else": {
@@ -539,6 +538,23 @@
         "then": {
           "required": [
             "check_index"
+          ]
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "enum": [
+                "step.started",
+                "step.reassigned"
+              ]
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "worker_id"
           ]
         }
       }

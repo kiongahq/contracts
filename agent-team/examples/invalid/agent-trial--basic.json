@@ -1,0 +1,14 @@
+{
+  "target": "agent-trial",
+  "why": "Missing question.",
+  "path": "$",
+  "message": "is a required property",
+  "document": {
+    "definition": {
+      "name": "reviewer",
+      "description": "Review evidence.",
+      "instructions": "Report gaps.",
+      "tools": []
+    }
+  }
+}

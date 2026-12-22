@@ -1,0 +1,7 @@
+{
+  "target": "team-invocation",
+  "why": "Missing input.",
+  "path": "$",
+  "message": "is a required property",
+  "document": {}
+}

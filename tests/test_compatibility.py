@@ -96,7 +96,19 @@ def breaking_changes(old, new, path="#"):
         for name in sorted(set(old.get(key, {})) & set(new.get(key, {}))):
             found += breaking_changes(old[key][name], new[key][name], f"{path}/{key}/{name}")
     if "if" in old and old.get("if") != new.get("if"):
-        found.append(f"{path}: existing conditional guard changed")
+        def enum_guard(node):
+            match node.get("if"):
+                case {"properties": {"type": {"enum": list(values)}}} if node["if"] == {"properties": {"type": {"enum": values}}}:
+                    return values
+            return []
+        before, after = enum_guard(old), enum_guard(new)
+        prior = old.get("properties", {}).get("type", {}).get("enum", [])
+        current = new.get("properties", {}).get("type", {}).get("enum", [])
+        if (old.get("type") != "object" or "type" not in old.get("required", [])
+                or not prior or not before or not after
+                or not all(isinstance(k, str) for k in prior + current + before + after)
+                or not set(before) < set(after) or not (set(after) - set(before)) <= set(current) - set(prior)):
+            found.append(f"{path}: existing conditional guard changed")
     # A new condition may constrain existing instances. Prove its guard
     # unreachable for the old, required string discriminator or flag it.
     if "if" in new and "if" not in old:
@@ -245,3 +257,13 @@ def test_checker_flags_newly_reachable_existing_condition():
               "then": {"required": ["plan_revision"]}}
     after = {**before, "if": {"properties": {"type": {"enum": ["step.started", "run.started"]}}}}
     assert breaking_changes(before, after)
+
+
+def test_extend_guard_only_for_new_kinds():
+    def schema(types, guarded):
+        return {"type": "object", "required": ["type"], "properties": {"type": {"enum": types}},
+                "if": {"properties": {"type": {"enum": guarded}}}, "then": {"required": ["step_id"]}}
+    old = schema(["step", "legacy"], ["step"])
+    assert not breaking_changes(old, schema(["step", "legacy", "added"], ["step", "added"]))
+    assert breaking_changes(old, schema(["step", "legacy"], ["step", "legacy"]))
+    assert breaking_changes(old, schema(["step", "legacy"], ["legacy"]))

@@ -1,0 +1,9 @@
+{
+  "target": "team-lesson-decision",
+  "why": "Missing revision.",
+  "path": "$",
+  "message": "is a required property",
+  "document": {
+    "decision": "keep"
+  }
+}

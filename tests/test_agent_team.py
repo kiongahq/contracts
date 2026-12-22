@@ -568,6 +568,8 @@ def test_recovery_events_require_provenance():
         event["type"] = kind
         if not kind.startswith("plan."):
             event["step_id"] = "collect"
+        if kind in ("step.started", "step.reassigned"):
+            event["worker_id"] = "atw-" + HEX
         if kind == "step.check_passed":
             event["check_index"] = 0
         if kind.startswith("step.") and kind != "step.skipped":
@@ -576,6 +578,8 @@ def test_recovery_events_require_provenance():
             event.update(lesson_id="atl-" + HEX, signature="a" * 64)
         if kind == "run.waiting_person":
             event.update(status="waiting_person", error=error)
+            assert not errors("team-run-event", event)
+            del event["step_id"]
         if kind == "step.verify_failed":
             event.update(error=error, check_index=0)
         assert not errors("team-run-event", event), kind
@@ -669,3 +673,22 @@ def test_trigger_and_review_invariants_are_explicit():
                  "Only the original activator", "A discarded lesson stays retired",
                  "Never replace active advice", "replaces the prose format"):
         assert rule in prose
+
+
+def test_control_requests_cannot_assign_authority():
+    for kind in ("team-deployment-update", "team-lesson-decision", "agent-trial", "team-invocation"):
+        doc = example(kind + "--basic")
+        assert errors(kind, {**doc, "subject": "admin"})
+        if "revision" in doc:
+            assert errors(kind, {**doc, "revision": 0})
+    for action in ("pause", "resume", "replace"):
+        doc = {"action": action, "revision": 1}
+        assert bool(errors("team-deployment-update", doc)) == (action == "replace")
+        doc["activation"] = example("team-activation--basic")
+        assert bool(errors("team-deployment-update", doc)) == (action != "replace")
+
+
+def test_lesson_unicode_vector():
+    import hashlib
+    raw = json.dumps(["reviewer", "<>&\u2028", "schema", "invalid"], ensure_ascii=False, separators=(",", ":"))
+    assert hashlib.sha256(raw.encode()).hexdigest() in README

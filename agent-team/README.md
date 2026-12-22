@@ -196,7 +196,8 @@ is then never `pending` on resume.
 - `send_message {to, text}`: `to` is a worker ID (`atw-…`). A name works only if it
   matches exactly one worker; otherwise the call returns an error. A coordinator may
   message any worker; a worker may message only the coordinator. A message to a
-  `completed` worker resumes it with its transcript. `worker.message` events record
+  `completed` worker resumes it with its transcript unless its step is verified.
+  Never reopen a verified worker. `worker.message` events record
   the resolved worker ID.
 - In adaptive mode, `spawn_worker {agent, task}` returns the new worker's ID and
   never blocks. `agent` must be in the run snapshot.
@@ -396,7 +397,11 @@ Inspect state first. A new attempt cannot reuse approval or widen access.
 Scope a signature to tenant, project and team. Hash the UTF-8 JSON array
 of agent name, stable template step ID (otherwise title), check kind or
 tool name and error code using SHA-256, compact encoding without whitespace
-and literal Unicode. Store a separate `lookup_signature` over the first
+and literal Unicode. Use JSON string escaping as in Python json.dumps
+with ensure_ascii=False and separators (',', ':'). Do not escape HTML
+characters or U+2028. For agent reviewer, title consisting of the four
+characters <, >, & and U+2028, kind schema and code invalid, expect
+`0f813a8263c990397bacbb8b37549c1fbd700fe0d35fe3d2d419db6445cfea0e`. Store a separate `lookup_signature` over the first
 three fields with identical encoding for retrieval before an error is known.
 Never use a digest prefix. Record each distinct failed-then-verified step
 once by run and step in a scoped ledger. Increment `occurrences` once per
@@ -414,7 +419,14 @@ requires explicit operator risk acceptance and passing injection tests.
 Otherwise reject auto activation. Never replace active advice on recurrence.
 A discarded lesson stays retired. In review mode, retain the reviewed text,
 record recurrence counts and require a fresh human decision on any edited
-proposal before its activation. A proposed edit invalidates stale decisions.
+proposal before its activation. Keep one pending candidate separately
+in the gateway store keyed by scoped signature and lesson revision.
+Changing the candidate increments the revision. Show the candidate and
+current text to an authorized reviewer. A keep atomically swaps in that
+candidate. Discard of an edit removes only the candidate. Discard of
+an initial proposal retires it. A human who started a source run can
+review it with current write and source access. No machine principal,
+worker or model may keep its own proposal. A proposed edit invalidates stale decisions.
 Retire at lineage overflow before adding the 65th distinct run, record the
 overflow in audit and never drop a source to reactivate advice.
 
@@ -438,13 +450,18 @@ default. Side effects default off. Enabling them still requires a person
 for every call. Resolve the activator at admission, before each turn and
 at tool dispatch. Lost access pauses the deployment with `owner_access_lost`.
 Never transfer authority to an API caller, scheduler or webhook sender.
+Project operators authorized to pause may stop new admissions.
+Check activator access to each secret_ref at activation, resume and
+delivery. Never expose secret bytes to the invoker.
 Only the original activator may resume or change the pin, triggers, flags
 or limits after a fresh full grant check. Others must create a new deployment.
 Treat API, webhook and scheduled payloads in every mode as
 source="platform" kind="trigger-input", never source="person". Frame and
 neutralize them as data. Only the pinned human-authored instructions define
 the assignment. Require a stable Idempotency-Key for API invocations, scoped
-to tenant, deployment and caller. Atomically bind it to the body and run,
+to tenant, deployment and caller. Use 1–128 ASCII letters, digits,
+underscores or hyphens. Keep receipts for at least 24 hours and
+through run termination. Retries after expiry may create a new run. Atomically bind it to the body and run,
 return the original ID on a matching retry and reject a changed body.
 Skip nonexistent local times and fire only the first UTC occurrence of a
 repeated local minute. Lock deployment, run, workers in order by ID, event
@@ -517,3 +534,22 @@ The gateway records `plan.set`, `plan.revised`, `step.started`, `step.verifying`
 `lesson.applied`. An unchecked completion has no `step.verified` event.
 Use the persisted step status and worker completion to distinguish it.
 A missing observation is unavailable, never a fabricated success or metric.
+
+
+### Control requests for the proposed features
+
+Resource IDs and project scope come from the authorized route. Reject
+stale revisions under lock. These schemas define request bodies only,
+without enabling routes in existing gateways.
+
+- Use team-activation to create, team-deployment-update to pause, resume
+  or replace settings. Require the existing deployment revision for all
+  three actions. Only replace carries the full activation request.
+  Keep team identity and activator immutable.
+- Use team-invocation for API input and agent-trial for the initial
+  question and unsaved definition. Always strip trial grants.
+- Use team-lesson-decision with current revision and keep, discard or
+  retire. Require a proposal for keep or discard. Retirement is final.
+- For a coordinator incident outside a step, run.waiting_person carries
+  plan_revision, status and error without step_id. Record worker_id on
+  step.started and step.reassigned to identify the assigned worker.
