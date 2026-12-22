@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "$id": "https://kionga.dev/schemas/agent-team/team-activation/v1.json",
+  "title": "Activate a team revision",
+  "required": [
+    "team_id",
+    "team_revision",
+    "triggers",
+    "limits"
+  ],
+  "properties": {
+    "team_id": {
+      "type": "string",
+      "pattern": "^atm-[a-f0-9]{24}$"
+    },
+    "team_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "triggers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "api",
+              "schedule",
+              "webhook"
+            ]
+          },
+          "cron": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "\\S"
+          },
+          "timezone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "secret_ref": {
+            "type": "string",
+            "pattern": "^sec-[a-z0-9-]{1,64}$"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "api"
+                }
+              }
+            },
+            "then": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "cron"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "timezone"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "secret_ref"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "schedule"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "cron",
+                "timezone"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "secret_ref"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "webhook"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "secret_ref"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "cron"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "timezone"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 3,
+      "uniqueItems": true,
+      "allOf": [
+        {
+          "contains": {
+            "properties": {
+              "kind": {
+                "const": "api"
+              }
+            }
+          },
+          "minContains": 0,
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "properties": {
+              "kind": {
+                "const": "webhook"
+              }
+            }
+          },
+          "minContains": 0,
+          "maxContains": 1
+        },
+        {
+          "contains": {
+            "properties": {
+              "kind": {
+                "const": "schedule"
+              }
+            }
+          },
+          "minContains": 0,
+          "maxContains": 1
+        }
+      ]
+    },
+    "limits": {
+      "type": "object",
+      "required": [
+        "concurrent",
+        "on_busy",
+        "runs_per_day",
+        "tokens_per_day"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "concurrent": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "on_busy": {
+          "enum": [
+            "queue",
+            "skip"
+          ]
+        },
+        "runs_per_day": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "tokens_per_day": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2000000000
+        },
+        "queue_limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 10
+        }
+      }
+    },
+    "allow_side_effects": {
+      "type": "boolean",
+      "default": false
+    },
+    "require_checks": {
+      "type": "boolean",
+      "default": true
+    }
+  }
+}

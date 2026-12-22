@@ -285,6 +285,12 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 2000000000
+        },
+        "queue_limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 10
         }
       }
     },

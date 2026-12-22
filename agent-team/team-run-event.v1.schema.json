@@ -42,7 +42,8 @@
         "step.skipped",
         "run.waiting_person",
         "lesson.proposed",
-        "lesson.applied"
+        "lesson.applied",
+        "step.check_passed"
       ]
     },
     "run_id": {
@@ -421,7 +422,8 @@
           "step.skipped",
           "run.waiting_person",
           "lesson.proposed",
-          "lesson.applied"
+          "lesson.applied",
+          "step.check_passed"
         ]
       }
     }
@@ -443,7 +445,7 @@
                 "step.repairing",
                 "step.reassigned",
                 "step.failed",
-                "step.skipped"
+                "step.check_passed"
               ]
             }
           }
@@ -510,6 +512,34 @@
               "status"
             ]
           }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "const": "step.skipped"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "step_id"
+          ]
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "const": "step.check_passed"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "check_index"
+          ]
         }
       }
     ],

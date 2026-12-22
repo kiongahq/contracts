@@ -8,7 +8,9 @@
     "members",
     "missing_roles",
     "orchestration",
-    "plan"
+    "plan",
+    "name",
+    "coordinator"
   ],
   "additionalProperties": false,
   "properties": {
@@ -95,6 +97,29 @@
       "minItems": 1,
       "maxItems": 50,
       "uniqueItems": true
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,62}$"
+    },
+    "coordinator": {
+      "$ref": "https://kionga.dev/schemas/agent-team/team/v1.json#/$defs/coordinator"
     }
-  }
+  },
+  "anyOf": [
+    {
+      "properties": {
+        "members": {
+          "minItems": 1
+        }
+      }
+    },
+    {
+      "properties": {
+        "missing_roles": {
+          "minItems": 1
+        }
+      }
+    }
+  ]
 }

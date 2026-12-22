@@ -36,6 +36,31 @@ def closed(node):
     return node.get("additionalProperties") is False
 
 
+def excludes_only_absent_values(old, branch):
+    """Prove a closed object's else branch excludes only previously impossible values."""
+    if not closed(old) or old.get("type") != "object" or not isinstance(branch, dict):
+        return False
+    if set(branch) - {"not", "properties"} or "patternProperties" in old:
+        return False
+    props = old.get("properties", {})
+    if "not" in branch:
+        excluded = branch["not"]
+        if not isinstance(excluded, dict) or set(excluded) != {"anyOf"}:
+            return False
+        for case in excluded["anyOf"]:
+            if not isinstance(case, dict) or set(case) != {"required"}:
+                return False
+            if not any(key not in props for key in case["required"]):
+                return False
+    for name, rule in branch.get("properties", {}).items():
+        prior = props.get(name, {}).get("enum", [])
+        if not prior or not isinstance(rule, dict) or set(rule) != {"not"}:
+            return False
+        if not isinstance(rule["not"], dict) or set(rule["not"]) != {"const"} or rule["not"]["const"] in prior:
+            return False
+    return True
+
+
 def breaking_changes(old, new, path="#"):
     """Every way `new` rejects a document that `old` accepted, as readable strings."""
     if not isinstance(old, dict) or not isinstance(new, dict):
@@ -70,6 +95,17 @@ def breaking_changes(old, new, path="#"):
     for key in CHILD_MAPS:
         for name in sorted(set(old.get(key, {})) & set(new.get(key, {}))):
             found += breaking_changes(old[key][name], new[key][name], f"{path}/{key}/{name}")
+    # A new condition may constrain existing instances. Prove its guard
+    # unreachable for the old, required string discriminator or flag it.
+    if "if" in new and "if" not in old:
+        guard = new["if"]
+        prior = old.get("properties", {}).get("type", {}).get("enum", [])
+        kinds = guard.get("properties", {}).get("type", {}) if isinstance(guard, dict) else {}
+        added = kinds.get("enum", []) if isinstance(kinds, dict) else []
+        if (("else" in new and not excludes_only_absent_values(old, new["else"]))
+                or old.get("type") != "object" or "type" not in old.get("required", []) or not prior or not added
+                or any(value in prior for value in added)):
+            found.append(f"{path}: conditional may affect existing instances")
     for key in CHILD_SCHEMAS:
         if key in new and key in old:
             found += breaking_changes(old[key], new[key], f"{path}/{key}")
@@ -183,3 +219,20 @@ def test_open_contracts_stay_open_once_published():
     tag = release_tag()
     for name in OPEN & set(published(tag)):
         assert json.loads((ROOT / name).read_text())["additionalProperties"] is True, name
+
+
+def test_conditional_on_new_discriminator_only():
+    old = {"type": "object", "additionalProperties": False, "required": ["type"],
+           "properties": {"type": {"enum": ["legacy"]}}}
+    guard = {"properties": {"type": {"enum": ["new"]}}}
+    new = {**old, "if": guard, "then": {"required": ["extra"]}}
+    assert not breaking_changes(old, new)
+    assert breaking_changes(old, {**new, "if": old})
+    assert breaking_changes(old, {**new, "else": {"required": ["extra"]}})
+    assert breaking_changes({}, new)
+    for key in ("type", "new_field"):
+        exclusion = {"not": {"anyOf": [{"required": [key]}]}}
+        assert bool(breaking_changes(old, {**new, "else": exclusion})) == (key == "type")
+    for value in ("legacy", "new"):
+        exclusion = {"properties": {"type": {"not": {"const": value}}}}
+        assert bool(breaking_changes(old, {**new, "else": exclusion})) == (value == "legacy")

@@ -299,14 +299,17 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 512,
-            "pattern": "\\S"
+            "pattern": "\\S",
+            "not": {
+              "pattern": "\\x00"
+            }
           },
           "minItems": 1,
           "maxItems": 32
         },
         "path": {
           "type": "string",
-          "pattern": "^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*(/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*)*$",
+          "pattern": "^([a-zA-Z0-9_-]|\\.[a-zA-Z0-9_-])[a-zA-Z0-9_.-]*(/([a-zA-Z0-9_-]|\\.[a-zA-Z0-9_-])[a-zA-Z0-9_.-]*)*$",
           "maxLength": 256
         },
         "schema": {

@@ -20,7 +20,8 @@ produces validates.
 | `examples/valid/<target>--<case>.json` | Documents that must validate. The target is a schema, or `sandbox.<def>`. |
 | `examples/invalid/*.json` | `{target, why, path, message, document}`: a document with one thing wrong, and the error it must produce. |
 
-IDs: definitions `adf-`, teams `atm-`, runs `atr-`, workers `atw-`, each followed by 24
+IDs: definitions `adf-`, teams `atm-`, runs `atr-`, workers `atw-`, lessons `atl-`,
+deployments `atd-`, each followed by 24
 hex characters. Connection references use `api-`. `agd-` (agent designs) and `agt-`
 (deployed agents) are other resources and are rejected here.
 
@@ -274,8 +275,7 @@ and needs no sandbox. Review the grants of any existing agents you reuse.
 
 ## Not in version 1
 
-Egress allowlists for sandboxes, nested teams, teams as a canvas node, deploying a team
-as a long-lived service, and per-tenant sandbox node pools.
+Egress allowlists for sandboxes, nested teams, teams as a canvas node, and per-tenant sandbox node pools.
 
 ## Planned execution and recovery
 
@@ -284,13 +284,16 @@ Release the contracts, update all readers and only then enable writers. Do not
 send these fields to an older gateway. Preserve absent plan, reserves, learning
 and recovery settings when serializing, editing and hashing a snapshot. Apply
 defaults at execution time. A legacy adaptive run without a plan retains its
-existing behavior.
+existing behavior. Legacy swarms without a plan or explicit recovery
+settings keep their existing fan-out and hand-back behavior. Derived
+unchecked steps do not silently enable automatic repairs.
 
 | Document | Purpose |
 | --- | --- |
 | [team-step](team-step.v1.schema.json) | A step in a saved plan. The team schema embeds the same definition for offline readers. |
 | [team-check](team-check.v1.schema.json) | A single check. See the [planned team](examples/valid/team--planned.json). |
 | [team-lesson](team-lesson.v1.schema.json) | Stored advice with its team, revision and outcome counters. |
+| [team-activation](team-activation.v1.schema.json) | Requested revision, triggers and limits. The gateway derives the activator and pins the snapshot. |
 | [team-deployment](team-deployment.v1.schema.json) | Stored deployment metadata. Owner and pins come from the gateway. |
 | [agent-draft](agent-draft.v1.schema.json) | Unsaved definition with a display name and authority summary. |
 | [team-proposal](team-proposal.v1.schema.json) | Unsaved proposal, existing agents and drafts for missing roles. |
@@ -329,16 +332,27 @@ a new revision that redirects pending references. Preserve attempted history.
 The gateway validates the plan before admission. A sandbox check requires a
 sandbox worker and grants for the operation. A command is an argument vector
 executed in that worker's sandbox, with the sandbox's normal restrictions.
+For the shell-only sandbox adapter, reject NUL, enclose every argv element
+in single quotes, replace each embedded single quote with the four characters
+`'\''` and join with one ASCII space. Never interpolate arguments or run a
+second shell expansion. The executable itself must be authorized by policy.
 Never execute a command on the gateway host. Accept only exit code zero.
 File checks resolve beneath the workspace root and must reject symlink escapes.
 For report checks the supported JSON Schema subset describes a closed, flat
 object with required scalar fields. Each required name must have a declared
 property. Reject undeclared keywords and remote references. Check the
-structured report before consulting any judge. Each judge uses one isolated
+structured report before consulting any judge. For `report_schema`, the
+existing `finish.report` string must contain exactly one UTF-8 JSON object
+(up to 64 KiB), without Markdown, duplicate keys or trailing data. Reject
+malformed output and unknown fields. Validate the redacted value before
+any preview or truncation. Reject oversize input instead of validating a
+shortened report. Limit schemas to 16 KiB. Each judge uses one isolated
 runner call on framed evidence and must reach its rubric threshold. An
 unavailable judge, including a refusing mock, returns `judge_unavailable`.
 It cannot pass. Keep mock flows usable with deterministic checks.
 
+Emit `step.check_passed` for each individual pass and `step.verify_failed`
+for a failure. Omit attempt on `step.skipped` before the first attempt.
 Log each result with a zero-based check index and bounded, redacted evidence.
 A check that did not run never passes. A started command without a recorded
 result is uncertain. Never replay it on crash. Ask a person to resolve
@@ -369,7 +383,15 @@ Inspect state first. A new attempt cannot reuse approval or widen access.
 Scope a signature to tenant, project and team. Hash the UTF-8 JSON array
 of agent name, stable template step ID (otherwise title), check kind or
 tool name and error code using SHA-256, compact encoding without whitespace
-and literal Unicode. Update one record per scoped signature. After a failed
+and literal Unicode. Store a separate `lookup_signature` over the first
+three fields with identical encoding for retrieval before an error is known.
+Never use a digest prefix. Record each distinct failed-then-verified step
+once by run and step in a scoped ledger. Increment `occurrences` once per
+such step. Keep all contributing run IDs in `source_runs` and resolve their
+immutable source and resource grants at each use. If any reference expires,
+authorization is unavailable or lineage exceeds 64 runs, withhold the
+lesson. Never drop provenance to fit the limit. Update one record per
+scoped signature. After a failed
 attempt verifies, reflection may propose advice from redacted evidence.
 Neutralize delimiters, redact and cap at 600 characters. An authenticated
 person with agents write access keeps or retires proposed advice in
@@ -387,7 +409,9 @@ suggest a check for a person to consider. Never install one automatically.
 
 ### Deployment
 
-A person activates a pinned team and all member and reserve revisions.
+POST `/api/v1/team-deployments` accepts the team-activation document.
+Derive identity and project from the authenticated person and team.
+Reject stale revisions and unavailable source grants. A person activates a pinned team and all member and reserve revisions.
 The gateway retains the immutable snapshot and checks its hash. Editing
 definitions cannot alter it. Require a person-authored checked plan by
 default. Side effects default off. Enabling them still requires a person
@@ -401,6 +425,25 @@ and IANA time zone. Claim a schedule tick once by tenant, deployment and UTC
 instant, with run creation and watermark in the same transaction. Record
 downtime skips without catch-up. A signed webhook uses a secret reference.
 Verify fresh timestamps, signatures and unique delivery IDs before admission.
+The effective queue_limit defaults to 10, applies only for queue mode and
+rejects new work when full. Invocation does not grant read access. Return
+only a run ID. Require separate run read permission and access to every
+source for both reader and activator on list, detail, preview and event
+delivery. Omit unauthorized rows and terminate streams on revocation.
+A webhook signature grants no read permission.
+
+For a webhook POST require exactly one each of `X-Kionga-Timestamp`
+(canonical positive decimal Unix seconds), `X-Kionga-Delivery` (1–128 ASCII
+letters, digits, underscores or hyphens) and `X-Kionga-Signature` (`v1=`
+followed by 64 lowercase hexadecimal characters). Sign the ASCII lines
+`v1`, deployment ID from the route, timestamp and delivery ID, each ending
+in one LF, followed by the exact raw body bytes without an added newline.
+Use HMAC-SHA256 with the deployment-specific secret bytes. Compare with
+a constant-time library routine. Reject bodies over 64 KiB, encoded bodies,
+clock skew over 300 seconds in either direction, malformed or duplicate
+headers and unverifiable signatures before parsing. Claim the delivery ID
+in the same transaction as admission, scoped by tenant and deployment.
+Keep receipts for at least 24 hours and never start a duplicate delivery.
 Treat payloads as data. Bound concurrent runs, queue length, daily starts
 and token reservations. Skip or queue on contention as configured. Pause
 after five consecutive failed runs and retain a redacted reason. Resume

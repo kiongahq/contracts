@@ -26,6 +26,10 @@
       }
     ],
     "orchestration": "adaptive",
-    "plan": []
+    "plan": [],
+    "name": "review-panel",
+    "coordinator": {
+      "instructions": "Review the evidence and summarize."
+    }
   }
 }

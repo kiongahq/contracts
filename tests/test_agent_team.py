@@ -235,7 +235,7 @@ def test_event_types_match_the_contract_and_worker_events_name_the_worker():
         "run.started", "run.resumed", "run.finished", "worker.spawned", "worker.turn", "worker.tool_call",
         "worker.tool_result", "worker.retrying", "worker.waiting_approval", "worker.message", "worker.finished",
         "plan.set", "plan.revised", "step.started", "step.verifying", "step.verified", "step.verify_failed",
-        "step.repairing", "step.reassigned", "step.failed", "step.skipped", "run.waiting_person",
+        "step.repairing", "step.reassigned", "step.failed", "step.skipped", "step.check_passed", "run.waiting_person",
         "lesson.proposed", "lesson.applied"}
     base = {"seq": 1, "run_id": RUN, "ts": "2026-11-04T12:00:00Z"}
     for event_type in SCHEMAS["team-run-event"]["properties"]["type"]["enum"]:
@@ -568,7 +568,9 @@ def test_recovery_events_require_provenance():
         event["type"] = kind
         if not kind.startswith("plan."):
             event["step_id"] = "collect"
-        if kind.startswith("step."):
+        if kind == "step.check_passed":
+            event["check_index"] = 0
+        if kind.startswith("step.") and kind != "step.skipped":
             event["attempt"] = 1
         if kind.startswith("lesson."):
             event.update(lesson_id="atl-" + HEX, signature="a" * 64)
@@ -593,7 +595,7 @@ def test_uniqueness_and_recent_outcomes():
 
 
 def test_new_documents_have_both_fixture_polarities():
-    for target in ("agent-draft", "team-check", "team-step", "team-lesson", "team-deployment", "team-proposal"):
+    for target in ("agent-draft", "team-check", "team-step", "team-lesson", "team-deployment", "team-proposal", "team-activation"):
         assert any(f.stem.startswith(target + "--") for f in VALID)
         assert any(f.stem.startswith(target + "--") for f in INVALID)
 
@@ -606,3 +608,42 @@ def test_safety_rules_survive_edits():
                    "Do not expose a failed attempt", "A person activates a pinned team",
                    "An unchecked completion has no `step.verified` event"):
         assert phrase in prose
+
+
+def test_lesson_requires_authorizable_evidence_and_pre_failure_key():
+    lesson = example("team-lesson--basic")
+    for field in ("lookup_signature", "source_runs", "occurrences", "last_ten"):
+        assert field in lesson
+        assert errors("team-lesson", {k: v for k, v in lesson.items() if k != field})
+    for update in ({"source_runs": []}, {"source_runs": ["other"]}, {"occurrences": 0}):
+        assert errors("team-lesson", {**lesson, **update})
+
+
+def test_activation_and_proposal_have_required_inputs():
+    proposal = example("team-proposal--basic")
+    assert errors("team-proposal", {**proposal, "members": [], "missing_roles": []})
+    for field in ("name", "coordinator"):
+        assert errors("team-proposal", {k: v for k, v in proposal.items() if k != field})
+    activation = example("team-activation--basic")
+    assert errors("team-activation", {**activation, "activated_by": "other"})
+    for name, rule in SCHEMAS["team-activation"]["properties"].items():
+        assert rule == SCHEMAS["team-deployment"]["properties"][name]
+    assert errors("team-activation", {**activation, "limits": {**activation["limits"], "queue_limit": 0}})
+
+
+def test_check_paths_and_report_protocol():
+    assert not errors("team-check", {"kind": "file_exists", "path": ".github/ci.yml"})
+    assert errors("team-check", {"kind": "command", "argv": ["echo", "bad\x00arg"]})
+    for phrase in ("one UTF-8 JSON object", "duplicate keys", "argv", "single quote",
+                   "X-Kionga-Delivery", "X-Kionga-Timestamp", "X-Kionga-Signature",
+                   "HMAC-SHA256", "300 seconds", "24 hours", "does not grant read access"):
+        assert phrase in " ".join(README.split())
+
+
+def test_command_adapter_round_trip():
+    import shlex
+
+    # No shell process is started. Test the prescribed POSIX serialization.
+    argv = ["printf", "%s", "with spaces", "don't", "a;b", "$HOME", "line\nbreak", "雪"]
+    command = " ".join("'" + arg.replace("'", "'\\''") + "'" for arg in argv)
+    assert shlex.split(command, posix=True) == argv
