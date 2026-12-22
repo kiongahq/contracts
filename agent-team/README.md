@@ -196,8 +196,8 @@ is then never `pending` on resume.
 - `send_message {to, text}`: `to` is a worker ID (`atw-…`). A name works only if it
   matches exactly one worker; otherwise the call returns an error. A coordinator may
   message any worker; a worker may message only the coordinator. A message to a
-  `completed` worker resumes it with its transcript unless its step is verified.
-  Never reopen a verified worker. `worker.message` events record
+  `completed` worker resumes it with its transcript unless the output has been accepted.
+  Never reopen a worker after verified or unverified acceptance. `worker.message` events record
   the resolved worker ID.
 - In adaptive mode, `spawn_worker {agent, task}` returns the new worker's ID and
   never blocks. `agent` must be in the run snapshot.
@@ -335,8 +335,10 @@ Do not expose a failed attempt through a shared workspace, message or file
 tool. A skip never releases a dependent. A replacement needs a new ID and
 a new revision that redirects pending references. Preserve attempted history.
 Only the accepted immutable report is passed, never a workspace or a diff.
-A message cannot reopen a verified step or overwrite its accepted output.
-Further work needs a distinct successor step.
+A message cannot reopen an accepted step (verified or unverified) or overwrite its accepted output.
+Further work needs a distinct successor step. Frame saved step tasks as
+source="coordinator" kind="task", including all revise_plan text.
+Every step.failed event must include the error.
 
 ### Checks and recovery
 
@@ -386,6 +388,8 @@ uncertainty before proceeding. Only pure checks can be retried automatically.
    configured to fail. Persistent infrastructure failures need a person.
    The original run deadline remains in force. A person may retry, skip,
    edit or cancel within the same authority and budget bounds.
+   Do not expose retry, skip or edit until a subsequent contract defines
+   their request bodies with run, plan revision, step and attempt fences.
 
 Every side effect requires fresh human approval. Preserve the crash rule
 across attempts, including reassignment and operator resume. An unresolved
@@ -422,7 +426,9 @@ record recurrence counts and require a fresh human decision on any edited
 proposal before its activation. Keep one pending candidate separately
 in the gateway store keyed by scoped signature and lesson revision.
 Changing the candidate increments the revision. Show the candidate and
-current text to an authorized reviewer. A keep atomically swaps in that
+current text to an authorized reviewer. For an active record return
+the separate pending_advice field only to that reviewer, at the same
+revision. Never deliver pending_advice to a worker. A keep atomically swaps in that
 candidate. Discard of an edit removes only the candidate. Discard of
 an initial proposal retires it. A human who started a source run can
 review it with current write and source access. No machine principal,
@@ -545,9 +551,10 @@ without enabling routes in existing gateways.
 - Use team-activation to create, team-deployment-update to pause, resume
   or replace settings. Require the existing deployment revision for all
   three actions. Only replace carries the full activation request.
-  Keep team identity and activator immutable.
+  Keep team identity and activator immutable. Replace never changes the
+  paused state. Require explicit resume after any pause.
 - Use team-invocation for API input and agent-trial for the initial
-  question and unsaved definition. Always strip trial grants.
+  question and unsaved definition. Always strip all trial grants, even read-only knowledge and dataset access.
 - Use team-lesson-decision with current revision and keep, discard or
   retire. Require a proposal for keep or discard. Retirement is final.
 - For a coordinator incident outside a step, run.waiting_person carries

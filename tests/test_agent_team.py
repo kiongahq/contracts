@@ -580,6 +580,8 @@ def test_recovery_events_require_provenance():
             event.update(status="waiting_person", error=error)
             assert not errors("team-run-event", event)
             del event["step_id"]
+        if kind == "step.failed":
+            event.update(error=error)
         if kind == "step.verify_failed":
             event.update(error=error, check_index=0)
         assert not errors("team-run-event", event), kind
@@ -692,3 +694,10 @@ def test_lesson_unicode_vector():
     import hashlib
     raw = json.dumps(["reviewer", "<>&\u2028", "schema", "invalid"], ensure_ascii=False, separators=(",", ":"))
     assert hashlib.sha256(raw.encode()).hexdigest() in README
+
+
+def test_pending_advice_requires_active_record():
+    lesson = {**example("team-lesson--basic"), "pending_advice": "Review the count."}
+    assert errors("team-lesson", lesson)
+    assert not errors("team-lesson", {**lesson, "state": "active"})
+    assert errors("team-lesson", {**lesson, "state": "retired"})

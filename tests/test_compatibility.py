@@ -120,6 +120,10 @@ def breaking_changes(old, new, path="#"):
                 or old.get("type") != "object" or "type" not in old.get("required", []) or not prior or not added
                 or any(value in prior for value in added)):
             found.append(f"{path}: conditional may affect existing instances")
+    # An extra alternative under negation rejects more instances.
+    if isinstance(old.get("not"), dict) and isinstance(new.get("not"), dict):
+        if len(new["not"].get("anyOf", [])) > len(old["not"].get("anyOf", [])):
+            found.append(f"{path}/not/anyOf: new exclusion added")
     for key in CHILD_SCHEMAS:
         if key in new and key in old:
             found += breaking_changes(old[key], new[key], f"{path}/{key}")
@@ -267,3 +271,9 @@ def test_extend_guard_only_for_new_kinds():
     assert not breaking_changes(old, schema(["step", "legacy", "added"], ["step", "added"]))
     assert breaking_changes(old, schema(["step", "legacy"], ["step", "legacy"]))
     assert breaking_changes(old, schema(["step", "legacy"], ["legacy"]))
+
+
+def test_new_excluded_alternative_is_breaking():
+    old = {"else": {"not": {"anyOf": [{"required": ["step_id"]}]}}}
+    new = {"else": {"not": {"anyOf": [{"required": ["step_id"]}, {"required": ["attempt"]}]}}}
+    assert breaking_changes(old, new)

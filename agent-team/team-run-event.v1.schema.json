@@ -557,6 +557,20 @@
             "worker_id"
           ]
         }
+      },
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "const": "step.failed"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "error"
+          ]
+        }
       }
     ],
     "properties": {
