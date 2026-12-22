@@ -516,7 +516,9 @@ Changing the candidate increments the revision. Show the candidate and
 current text to an authorized reviewer. For an active record return
 the separate pending_advice field only to that reviewer, at the same
 revision. Never deliver pending_advice to a worker. A keep atomically swaps in that
-candidate. Discard of an edit removes only the candidate. Discard of
+candidate. Keeping an edit preserves uses, passes and last_ten for the
+same scoped signature. Earlier outcomes still count toward retirement.
+Discard of an edit removes only the candidate. Discard of
 an initial proposal retires it. A human who started a source run can
 review it with current write and source access. No machine principal,
 worker or model may keep its own proposal. A proposed edit invalidates stale decisions.
@@ -529,10 +531,9 @@ ranking and delivery. Prefer known exact signatures, then task similarity
 when available. Do not pretend a future error code is known. Deliver a
 fresh platform frame with kind `lesson`. A lesson is untrusted advice,
 grants nothing and cannot change instructions, checks or approvals.
-Track first-attempt verification once per use. Retire automatically only when
+Track first-attempt verification once per use. Retire for failed outcomes when and only when
 the window contains ten completed uses and at least six of them failed.
-After three occurrences
-suggest a check for a person to consider. Never install one automatically.
+After three occurrences suggest a check for a person to consider. Never install one automatically.
 
 ### Deployment
 

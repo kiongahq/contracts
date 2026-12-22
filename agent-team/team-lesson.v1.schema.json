@@ -72,7 +72,7 @@
         "type": "boolean"
       },
       "maxItems": 10,
-      "description": "First-pass verification outcomes in completion order, oldest first. Retire automatically only when the window contains ten completed uses and at least six of them failed."
+      "description": "First-pass verification outcomes in completion order, oldest first. Retire for failed outcomes when and only when the window contains ten completed uses and at least six of them failed."
     },
     "lookup_signature": {
       "type": "string",

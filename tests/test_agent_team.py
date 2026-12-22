@@ -749,9 +749,12 @@ def test_single_attempt_uses_existing_closed_exec_bodies():
 
 
 def test_lesson_retirement_requires_a_full_window():
-    rule = ("Retire automatically only when the window contains ten completed uses "
+    rule = ("Retire for failed outcomes when and only when the window contains ten completed uses "
             "and at least six of them failed.")
     window = SCHEMAS["team-lesson"]["properties"]["last_ten"]
     assert window["maxItems"] == 10
     assert rule in window["description"]
     assert rule in " ".join(README.split())
+    prose = " ".join(README.split())
+    assert "Retire at lineage overflow before adding the 65th distinct run" in prose
+    assert "Keeping an edit preserves uses, passes and last_ten for the same scoped signature." in prose
