@@ -346,6 +346,12 @@ Reject stale turns even if the proposed arguments are otherwise valid.
 Successful plan changes return the persisted revision and ordered steps.
 Before the next planning turn, supply the current persisted revision and
 ordered steps as framed platform data, including after an interruption.
+Use `source="platform" kind="message"` for plan readback. Alongside the
+unchanged step definitions, include a progress entry per step with
+`step_id`, current `status` and `attempt` (zero before the first attempt).
+Read progress and definitions from the same persisted revision.
+Never accept these progress fields from the planner. The gateway alone
+determines readiness when admitting work.
 Do not reconstruct them by guessing IDs from earlier messages.
 
 A person can save an ordered plan. Only the adaptive coordinator can call

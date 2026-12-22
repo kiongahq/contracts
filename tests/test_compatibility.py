@@ -69,6 +69,16 @@ def breaking_changes(old, new, path="#"):
     for key in ("anyOf", "oneOf"):
         if key in new and key not in old:
             found.append(f"{path}: added {key}")
+    for keyword in ("unevaluatedItems", "unevaluatedProperties"):
+        if keyword in new and new[keyword] != old.get(keyword, True):
+            found.append(f"{path}: changed {keyword}")
+    if new.get("dependentSchemas", {}) != old.get("dependentSchemas", {}):
+        found.append(f"{path}: changed dependentSchemas")
+    if "contains" in new and new.get("minContains", 1) > old.get("minContains", 1):
+        found.append(f"{path}: increased minimum matches")
+    if "oneOf" in old and "oneOf" in new and old["oneOf"] != new["oneOf"]:
+        # Widening even one branch can make a previous match ambiguous.
+        found.append(f"{path}: review exclusive alternatives")
     if "multipleOf" in new and old.get("multipleOf") != new["multipleOf"]:
         found.append(f"{path}: multipleOf changed")
     if len(new.get("prefixItems", [])) > len(old.get("prefixItems", [])):
@@ -319,3 +329,14 @@ def test_new_container_constraints_require_review():
                        {"propertyNames": {"pattern": "^a"}}):
         assert breaking_changes({}, constraint)
     assert breaking_changes({"$ref": "#/$defs/x"}, {"$ref": "#/$defs/y"})
+
+
+def test_indirect_tightening_requires_review():
+    for keyword in ("unevaluatedItems", "unevaluatedProperties"):
+        assert breaking_changes({}, {keyword: False})
+    assert breaking_changes({}, {"dependentSchemas": {"x": {"required": ["y"]}}})
+    assert breaking_changes({"contains": True, "minContains": 0}, {"contains": True})
+    old = {"oneOf": [{"const": 1}, {"const": 2}]}
+    assert breaking_changes(old, {"oneOf": old["oneOf"] + [{"type": "integer"}]})
+    assert breaking_changes(old, {"oneOf": [{"type": "integer"}, {"const": 2}]})
+    assert not breaking_changes(old, old)
