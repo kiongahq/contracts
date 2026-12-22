@@ -19,6 +19,12 @@
       "response": "#/$defs/exec_response"
     },
     {
+      "method": "POST",
+      "path": "/sandboxes/{id}/exec-once",
+      "request": "#/$defs/exec_request",
+      "response": "#/$defs/exec_response"
+    },
+    {
       "method": "GET",
       "path": "/sandboxes/{id}/files",
       "query": "#/$defs/files_query",

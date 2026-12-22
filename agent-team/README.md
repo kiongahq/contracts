@@ -350,6 +350,20 @@ in single quotes, replace each embedded single quote with the four characters
 `'\''` and join with one ASCII space. Never interpolate arguments or run a
 second shell expansion. The executable itself must be authorized by policy.
 Never execute a command on the gateway host. Accept only exit code zero.
+
+For command verification use only `POST /sandboxes/{id}/exec-once`.
+This additive operation uses the same authentication, isolation and closed
+request and response bodies as exec. Issue at most one command attempt
+per request. Never restart and retry the command after a runtime error.
+The gateway must fence and record intent before a single POST. Disable
+HTTP retries, redirects and proxy replay. Older managers may reject this
+operation. Never fall back to exec. Without a durable, complete result
+require inspection. Timeouts, negative exits and exits 125 or higher
+are uncertain. Ordinary exits 1 through 124 fail the check. Never
+forward output as instructions. This operation cannot deduplicate two
+separate submissions. Release the contract and upgrade managers before
+enabling a gateway caller.
+
 File checks resolve beneath the workspace root and must reject symlink escapes.
 For report checks the supported JSON Schema subset describes a closed, flat
 object with required scalar fields. Each required name must have a declared

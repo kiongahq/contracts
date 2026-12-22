@@ -271,7 +271,8 @@ def test_embedding_dimensions_match_the_knowledge_base_limits(dimensions, ok):
 
 def test_sandbox_operations_are_exactly_the_contract():
     assert {(op["method"], op["path"]) for op in SANDBOX["x-operations"]} == {
-        ("POST", "/sandboxes"), ("POST", "/sandboxes/{id}/exec"), ("GET", "/sandboxes/{id}/files"),
+        ("POST", "/sandboxes"), ("POST", "/sandboxes/{id}/exec"),
+        ("POST", "/sandboxes/{id}/exec-once"), ("GET", "/sandboxes/{id}/files"),
         ("PUT", "/sandboxes/{id}/files"), ("POST", "/sandboxes/{id}/git/clone"),
         ("POST", "/sandboxes/{id}/git/push"), ("GET", "/sandboxes/{id}/git/diff"),
         ("DELETE", "/sandboxes/{id}"), ("GET", "/healthz")}
@@ -701,3 +702,9 @@ def test_pending_advice_requires_active_record():
     assert errors("team-lesson", lesson)
     assert not errors("team-lesson", {**lesson, "state": "active"})
     assert errors("team-lesson", {**lesson, "state": "retired"})
+
+def test_single_attempt_uses_existing_closed_exec_bodies():
+    checks = [op for op in SANDBOX["x-operations"] if op["path"].endswith("/exec-once")]
+    assert checks == [{"method": "POST", "path": "/sandboxes/{id}/exec-once",
+                       "request": "#/$defs/exec_request", "response": "#/$defs/exec_response"}]
+    assert SANDBOX["$defs"]["exec_response"]["additionalProperties"] is False
