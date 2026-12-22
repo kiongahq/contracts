@@ -403,7 +403,9 @@ second. Also bound the request context by the same deadline. Plan authors
 should split long checks. A refusal for insufficient time leaves the
 check unexecuted. Close any undispatched intent under its fence. Keep
 the step verifying and end the run at its original deadline without
-charging a repair or emitting a failed check. A timeout is uncertain and requires inspection.
+charging a repair or emitting a failed check. On this deadline emit
+`run.finished` with status `failed` and error code `budget_exceeded`.
+A timeout is uncertain and requires inspection.
 An interrupted dispatch with no definitive receipt is uncertain.
 For command verification use only `POST /sandboxes/{id}/exec-once`.
 This additive operation uses the same authentication, isolation and closed

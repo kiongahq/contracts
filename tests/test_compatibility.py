@@ -61,11 +61,27 @@ def excludes_only_absent_values(old, branch):
     return True
 
 
+def sensitive_reference(node, sensitive=False):
+    """A wider match can reject documents under exclusion or an upper count."""
+    if isinstance(node, list):
+        return any(sensitive_reference(child, sensitive) for child in node)
+    if not isinstance(node, dict):
+        return False
+    if sensitive and "$ref" in node:
+        return True
+    return any(sensitive_reference(child, sensitive or key in ("oneOf", "not")
+                                   or (key == "contains" and "maxContains" in node))
+               for key, child in node.items())
+
+
 def breaking_changes(old, new, path="#"):
     """Every way `new` rejects a document that `old` accepted, as readable strings."""
     if not isinstance(old, dict) or not isinstance(new, dict):
         return [] if old == new or new is True else [f"{path}: schema replaced"]
     found = []
+    if (any(old.get(k) != new.get(k) for k in ("$defs", "definitions"))
+            and sensitive_reference(old)):
+        found.append(f"{path}: review definitions referenced by non-monotone constraints")
     for key in ("anyOf", "oneOf"):
         if key in new and key not in old:
             found.append(f"{path}: added {key}")
@@ -376,3 +392,12 @@ def test_typed_fallback_replaced_by_property():
 def test_property_can_overlap_a_pattern():
     prior = {"patternProperties": {"^x": {"type": "integer"}}}
     assert breaking_changes(prior, {**prior, "properties": {"x": {"const": 3}}})
+
+
+def test_definition_widening_can_break_exclusions():
+    ref = {"$ref": "#/$defs/match"}
+    for rule in ({"oneOf": [ref, {"const": 2}]}, {"not": ref},
+                 {"maxContains": 1, "contains": ref}):
+        old = {**rule, "$defs": {"match": {"const": 1}}}
+        assert breaking_changes(old, {**rule, "$defs": {"match": {"type": "integer"}}})
+        assert not breaking_changes(old, old)
