@@ -85,7 +85,7 @@ def breaking_changes(old, new, path="#"):
         found.append(f"{path}: multipleOf changed")
     if len(new.get("prefixItems", [])) < len(old.get("prefixItems", [])) and "items" in new:
         found.append(f"{path}: earlier application of items")
-    if closed(new) and set(old.get("patternProperties", {})) - set(new.get("patternProperties", {})):
+    if new.get("additionalProperties", True) is not True and set(old.get("patternProperties", {})) - set(new.get("patternProperties", {})):
         found.append(f"{path}: removed allowed property pattern")
     if len(new.get("prefixItems", [])) > len(old.get("prefixItems", [])):
         found.append(f"{path}: new positional constraint")
@@ -108,7 +108,7 @@ def breaking_changes(old, new, path="#"):
     for name in sorted(set(new.get("required", [])) - set(old.get("required", []))):
         found.append(f"{path}: {name!r} became required")
     for name in sorted(set(old.get("properties", {})) - set(new.get("properties", {}))):
-        if closed(new) or "properties" in new:
+        if new.get("additionalProperties", True) is not True or "properties" in new:
             found.append(f"{path}/properties: {name!r} removed")
     if "enum" in new:
         removed = [value for value in old.get("enum", []) if value not in new["enum"]]
@@ -357,3 +357,9 @@ def test_existing_exceptions_removed():
     assert breaking_changes({"patternProperties": {"^x": {}}, "additionalProperties": False},
                             {"additionalProperties": False})
     assert breaking_changes({"prefixItems": [True], "items": False}, {"items": False})
+
+
+def test_removal_exposes_typed_additional_properties():
+    restricted = {"additionalProperties": {"type": "integer"}}
+    for key in ("properties", "patternProperties"):
+        assert breaking_changes({**restricted, key: {"x": {}}}, restricted)

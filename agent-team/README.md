@@ -397,6 +397,9 @@ in single quotes, replace each embedded single quote with the four characters
 second shell expansion. The executable itself must be authorized by policy.
 Never execute a command on the gateway host. Accept only exit code zero.
 
+Send `timeout_seconds` equal to 30 for each command check. Also bound
+the request context by the original run deadline. Never begin after that
+deadline. An interrupted dispatch with no definitive receipt is uncertain.
 For command verification use only `POST /sandboxes/{id}/exec-once`.
 This additive operation uses the same authentication, isolation and closed
 request and response bodies as exec. Issue at most one command attempt
@@ -632,3 +635,6 @@ without enabling routes in existing gateways.
   plan revision or emit `run.waiting_person` before the first plan.
   Record worker_id on
   step.started and step.reassigned to identify the assigned worker.
+  `step.repairing` carries the last started attempt. Emit `step.reassigned`
+  on admission of the replacement with its newly started attempt number.
+  The corresponding `step.started` carries that same number.
