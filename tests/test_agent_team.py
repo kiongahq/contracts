@@ -631,7 +631,7 @@ def test_safety_rules_survive_edits():
                    "without charging a repair or emitting a failed check",
                    "expires after dispatch, emit `run.finished` with status `failed` and error code `budget_exceeded`",
                    "Leave the step verifying at expiry", "For steps with checks, keep dependent work blocked until verified",
-                   "Never infer failure or success of the command", "A late receipt cannot revive a run",
+                   "Never infer failure or success of the command or judge", "A late receipt cannot revive a run",
                    "Never dispatch on the strength of a lost acknowledgement",
                    "A confirmed receipt must match the recorded intent",
                    "Repeating settlement must not repeat a command, charge or event",

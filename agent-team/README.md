@@ -410,7 +410,7 @@ expires after dispatch, emit `run.finished` with status `failed` and
 error code `budget_exceeded`. Leave the step verifying at expiry.
 Retain any unresolved command or judge intent as
 `outcome_unknown` for inspection. Never infer failure or success of the
-command from the terminal run status. A late receipt cannot revive a run.
+command or judge from the terminal run status. A late receipt cannot revive a run.
 
 Identify a check by run, step, attempt and check index. Fence it by
 revision, worker lease, pinned input, workspace and current authorization.
