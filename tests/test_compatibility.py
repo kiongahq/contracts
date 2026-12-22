@@ -95,6 +95,8 @@ def breaking_changes(old, new, path="#"):
     for key in CHILD_MAPS:
         for name in sorted(set(old.get(key, {})) & set(new.get(key, {}))):
             found += breaking_changes(old[key][name], new[key][name], f"{path}/{key}/{name}")
+    if "if" in old and old.get("if") != new.get("if"):
+        found.append(f"{path}: existing conditional guard changed")
     # A new condition may constrain existing instances. Prove its guard
     # unreachable for the old, required string discriminator or flag it.
     if "if" in new and "if" not in old:
@@ -236,3 +238,10 @@ def test_conditional_on_new_discriminator_only():
     for value in ("legacy", "new"):
         exclusion = {"properties": {"type": {"not": {"const": value}}}}
         assert bool(breaking_changes(old, {**new, "else": exclusion})) == (value == "legacy")
+
+
+def test_checker_flags_newly_reachable_existing_condition():
+    before = {"if": {"properties": {"type": {"enum": ["step.started"]}}},
+              "then": {"required": ["plan_revision"]}}
+    after = {**before, "if": {"properties": {"type": {"enum": ["step.started", "run.started"]}}}}
+    assert breaking_changes(before, after)

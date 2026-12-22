@@ -647,3 +647,25 @@ def test_command_adapter_round_trip():
     argv = ["printf", "%s", "with spaces", "don't", "a;b", "$HOME", "line\nbreak", "雪"]
     command = " ".join("'" + arg.replace("'", "'\\''") + "'" for arg in argv)
     assert shlex.split(command, posix=True) == argv
+
+
+def test_webhook_interoperability_vector():
+    import hmac
+
+    # Public, fixed interoperability example only.
+    bits = [b"v1", b"atd-" + b"a" * 24, b"1700000000", b"example-42", b"{}"]
+    expected = "5126bd472d8df4aa40607a654d77a1745e9314e6a6a5c4a587bb496eb1901953"
+    assert expected in README
+    assert hmac.digest(b"public-example", b"\n".join(bits), "sha256").hex() == expected
+    for i in range(len(bits)):
+        altered = list(bits)
+        altered[i] += b"x"
+        assert hmac.digest(b"public-example", b"\n".join(altered), "sha256").hex() != expected
+
+
+def test_trigger_and_review_invariants_are_explicit():
+    prose = " ".join(README.split())
+    for rule in ('source="platform" kind="trigger-input"', 'never source="person"',
+                 "Only the original activator", "A discarded lesson stays retired",
+                 "Never replace active advice", "replaces the prose format"):
+        assert rule in prose

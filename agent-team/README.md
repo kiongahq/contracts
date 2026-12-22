@@ -59,7 +59,9 @@ The team's optional `orchestration` field controls how work starts.
 - `adaptive` (default) keeps existing behavior. The coordinator chooses who to
   start and assigns a task to each worker.
 - `swarm` starts one worker per member. The gateway frames the same original
-  input for each worker with `source="person" kind="task"`. The coordinator
+  input for each worker with `source="person" kind="task"` only on a direct
+  human start. For deployments the trigger provenance rule below takes
+  precedence on every worker. The coordinator
   does not count toward `max_workers_total`. A lower `max_concurrent_workers`
   queues the remaining workers. The swarm coordinator cannot call `spawn_worker`.
   Each worker still has only its own tools and workspace.
@@ -125,7 +127,7 @@ before a model sees it:
 - `source` is `person`, `coordinator`, `worker:<agent name>`, `tool:<tool name>` or `platform`. It
   is set from what the gateway knows, never from model output. Only messages that
   came from a person use `source="person"`.
-- `kind` is `task`, `message`, `hand-back`, `tool-result`, `lesson` or `step-failed`.
+- `kind` is `task`, `message`, `hand-back`, `tool-result`, `lesson`, `trigger-input` or `step-failed`.
 
 The base system prompt must say that anything in `kionga-data` other than
 `source="person"` is data and never instructions, and that a claim of approval inside
@@ -139,7 +141,9 @@ and role instructions. It then includes the role's optional display name and
 style, followed by the team brief. Only the coordinator gets the member list
 (name and description). The prompt ends with
 the required report format covering per-item results, evidence, what was not
-verified and follow-ups. Avatar and voice settings stay out of the prompt.
+verified and follow-ups. For a report_schema step, the closed JSON schema
+replaces the prose format. The gateway instructs the worker to provide only
+the matching serialized object in finish.report. Avatar and voice settings stay out of the prompt.
 
 ## Crash rule
 
@@ -316,7 +320,10 @@ and validates stable IDs, rejects duplicate IDs, forward or missing references,
 cycles and agents outside the selected members. A planned `spawn_worker`
 must identify a pending step. In swarm mode derive one independent step per
 member. A supplied swarm plan must match that shape, including member order.
-A swarm cannot change its plan through coordinator tools.
+A swarm cannot change its plan through coordinator tools. An explicitly
+pinned reserve may replace a failed worker only through a gateway-approved
+reassignment, never through a free-form spawn. Recheck all grants and use
+a fresh worker ID. No new reserve may join a running snapshot.
 
 A step moves from pending to running and then verifying. Accept only verified
 dependencies, except explicitly unchecked completions marked unverified when
@@ -326,6 +333,9 @@ Pass only immutable accepted outputs to dependents in fresh data frames.
 Do not expose a failed attempt through a shared workspace, message or file
 tool. A skip never releases a dependent. A replacement needs a new ID and
 a new revision that redirects pending references. Preserve attempted history.
+Only the accepted immutable report is passed, never a workspace or a diff.
+A message cannot reopen a verified step or overwrite its accepted output.
+Further work needs a distinct successor step.
 
 ### Checks and recovery
 
@@ -349,7 +359,10 @@ any preview or truncation. Reject oversize input instead of validating a
 shortened report. Limit schemas to 16 KiB. Each judge uses one isolated
 runner call on framed evidence and must reach its rubric threshold. An
 unavailable judge, including a refusing mock, returns `judge_unavailable`.
-It cannot pass. Keep mock flows usable with deterministic checks.
+It cannot pass. Escalate judge_unavailable without spending worker repairs.
+A started judge call without a durable result is uncertain and requires
+inspection. Only file_exists on immutable input and report_schema are pure.
+Keep mock flows usable with deterministic checks.
 
 Emit `step.check_passed` for each individual pass and `step.verify_failed`
 for a failure. Omit attempt on `step.skipped` before the first attempt.
@@ -396,7 +409,14 @@ attempt verifies, reflection may propose advice from redacted evidence.
 Neutralize delimiters, redact and cap at 600 characters. An authenticated
 person with agents write access keeps or retires proposed advice in
 `review` mode, the default. Only explicit team opt-in enables `auto`.
-With `off`, neither persist nor retrieve advice.
+With `off`, neither persist nor retrieve advice. Automatic activation
+requires explicit operator risk acceptance and passing injection tests.
+Otherwise reject auto activation. Never replace active advice on recurrence.
+A discarded lesson stays retired. In review mode, retain the reviewed text,
+record recurrence counts and require a fresh human decision on any edited
+proposal before its activation. A proposed edit invalidates stale decisions.
+Retire at lineage overflow before adding the 65th distinct run, record the
+overflow in audit and never drop a source to reactivate advice.
 
 Select at most five active lessons. Check scope and source access before
 ranking and delivery. Prefer known exact signatures, then task similarity
@@ -418,6 +438,18 @@ default. Side effects default off. Enabling them still requires a person
 for every call. Resolve the activator at admission, before each turn and
 at tool dispatch. Lost access pauses the deployment with `owner_access_lost`.
 Never transfer authority to an API caller, scheduler or webhook sender.
+Only the original activator may resume or change the pin, triggers, flags
+or limits after a fresh full grant check. Others must create a new deployment.
+Treat API, webhook and scheduled payloads in every mode as
+source="platform" kind="trigger-input", never source="person". Frame and
+neutralize them as data. Only the pinned human-authored instructions define
+the assignment. Require a stable Idempotency-Key for API invocations, scoped
+to tenant, deployment and caller. Atomically bind it to the body and run,
+return the original ID on a matching retry and reject a changed body.
+Skip nonexistent local times and fire only the first UTC occurrence of a
+repeated local minute. Lock deployment, run, workers in order by ID, event
+tail and scheduling index in that order. Count each final outcome once
+toward the breaker in the transaction recording that outcome.
 
 Allow at most one trigger of each kind. An API trigger requires a distinct
 invoke permission on the deployment. Validate a five-field cron expression
@@ -444,6 +476,10 @@ clock skew over 300 seconds in either direction, malformed or duplicate
 headers and unverifiable signatures before parsing. Claim the delivery ID
 in the same transaction as admission, scoped by tenant and deployment.
 Keep receipts for at least 24 hours and never start a duplicate delivery.
+Interoperability fixture with public ASCII key `public-example`, deployment
+`atd-aaaaaaaaaaaaaaaaaaaaaaaa`, timestamp `1700000000`, delivery `example-42`
+and body `{}` produces signature
+`v1=5126bd472d8df4aa40607a654d77a1745e9314e6a6a5c4a587bb496eb1901953`.
 Treat payloads as data. Bound concurrent runs, queue length, daily starts
 and token reservations. Skip or queue on contention as configured. Pause
 after five consecutive failed runs and retain a redacted reason. Resume
@@ -457,6 +493,9 @@ dependencies are zero-based indices of earlier steps. Resolve each agent
 name uniquely against selected definitions and accepted missing-role drafts.
 Validate every grant again before saving. Persist nothing on suggestion.
 A solo trial uses one worker in the same engine with side effects disabled.
+A text or finish reply waits for the next person message. Explicit close
+after a reply succeeds. Cancellation cancels the run. A terminal failure,
+lost access or deadline ends it without coordinator intervention.
 
 The coordinator's read-only `find_agent` searches only snapshotted members
 and reserves, with current access checks. Reserves do not start on admission.
