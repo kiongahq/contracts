@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.1.0](https://github.com/kiongahq/contracts/compare/v2.0.0...v2.1.0) (2026-12-26)
+
+
+### Features
+
+* define checked team plans, recovery and deployment contracts ([#56](https://github.com/kiongahq/contracts/issues/56)) ([59d6462](https://github.com/kiongahq/contracts/commit/59d646216a754f6f4814e3a43f2f2c5b67b7f95d))
+* define checked team plans, recovery, lessons, deployments and builder proposals ([02835f0](https://github.com/kiongahq/contracts/commit/02835f077d26db763155c79bac44b642060e8027))
+
+
+### Fixes
+
+* constrain trigger provenance, reviewed advice and deployment authority ([7c96b72](https://github.com/kiongahq/contracts/commit/7c96b726a2a938f9400878fd5acc2a932f9a727a))
+* define recovery provenance, trigger authentication and check interoperability ([b29dcc7](https://github.com/kiongahq/contracts/commit/b29dcc7b86ae957e21f0e853b304c5af2c70a53e))
+
 ## [2.0.0](https://github.com/kiongahq/contracts/compare/v1.3.0...v2.0.0) (2026-12-18)
 
 
