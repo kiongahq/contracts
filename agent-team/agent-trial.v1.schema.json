@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "$id": "https://kionga.dev/schemas/agent-team/agent-trial/v1.json",
+  "title": "Start a solo trial",
+  "required": [
+    "definition",
+    "question"
+  ],
+  "properties": {
+    "definition": {
+      "$ref": "https://kionga.dev/schemas/agent-team/agent-definition/v1.json",
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "owner_subject"
+            ]
+          },
+          {
+            "required": [
+              "created_at"
+            ]
+          },
+          {
+            "required": [
+              "updated_at"
+            ]
+          },
+          {
+            "required": [
+              "revision"
+            ]
+          },
+          {
+            "required": [
+              "id"
+            ]
+          }
+        ]
+      }
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32000,
+      "pattern": "\\S"
+    }
+  }
+}

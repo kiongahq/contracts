@@ -1,0 +1,15 @@
+{
+  "target": "team-run-event",
+  "why": "Attempts start at one.",
+  "path": "$.attempt",
+  "message": "less than",
+  "document": {
+    "seq": 1,
+    "run_id": "atr-aaaaaaaaaaaaaaaaaaaaaaaa",
+    "ts": "2026-12-22T00:00:00Z",
+    "type": "step.verified",
+    "plan_revision": 1,
+    "step_id": "evidence",
+    "attempt": 0
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "target": "agent-draft",
+  "why": "Only template or model output.",
+  "path": "$.source",
+  "message": "not one of",
+  "document": {
+    "display_name": "Reviewer",
+    "definition": {
+      "name": "reviewer",
+      "description": "Review evidence.",
+      "instructions": "Report gaps.",
+      "tools": []
+    },
+    "source": "unknown",
+    "authority": {
+      "allowed": [],
+      "denied": [
+        "External actions"
+      ],
+      "approval": []
+    }
+  }
+}

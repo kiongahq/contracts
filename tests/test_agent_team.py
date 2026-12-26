@@ -233,7 +233,10 @@ def test_update_bodies_carry_the_current_revision(target):
 def test_event_types_match_the_contract_and_worker_events_name_the_worker():
     assert set(SCHEMAS["team-run-event"]["properties"]["type"]["enum"]) == {
         "run.started", "run.resumed", "run.finished", "worker.spawned", "worker.turn", "worker.tool_call",
-        "worker.tool_result", "worker.retrying", "worker.waiting_approval", "worker.message", "worker.finished"}
+        "worker.tool_result", "worker.retrying", "worker.waiting_approval", "worker.message", "worker.finished",
+        "plan.set", "plan.revised", "step.started", "step.verifying", "step.verified", "step.verify_failed",
+        "step.repairing", "step.reassigned", "step.failed", "step.skipped", "step.check_passed", "run.waiting_person",
+        "lesson.proposed", "lesson.applied"}
     base = {"seq": 1, "run_id": RUN, "ts": "2026-11-04T12:00:00Z"}
     for event_type in SCHEMAS["team-run-event"]["properties"]["type"]["enum"]:
         if event_type.startswith("worker.") and event_type != "worker.message":
@@ -268,7 +271,8 @@ def test_embedding_dimensions_match_the_knowledge_base_limits(dimensions, ok):
 
 def test_sandbox_operations_are_exactly_the_contract():
     assert {(op["method"], op["path"]) for op in SANDBOX["x-operations"]} == {
-        ("POST", "/sandboxes"), ("POST", "/sandboxes/{id}/exec"), ("GET", "/sandboxes/{id}/files"),
+        ("POST", "/sandboxes"), ("POST", "/sandboxes/{id}/exec"),
+        ("POST", "/sandboxes/{id}/exec-once"), ("GET", "/sandboxes/{id}/files"),
         ("PUT", "/sandboxes/{id}/files"), ("POST", "/sandboxes/{id}/git/clone"),
         ("POST", "/sandboxes/{id}/git/push"), ("GET", "/sandboxes/{id}/git/diff"),
         ("DELETE", "/sandboxes/{id}"), ("GET", "/healthz")}
@@ -467,8 +471,8 @@ def test_crash_rule_never_reruns_anything_that_can_change_state():
     assert '{"error":"outcome_unknown","message":"..."}' in README
     assert {tool for tool, (resume, _) in table.items() if resume == "re-run"} == {
         "read_file", "list_files", "search_files", "git_diff", "list_workers", "read_worker_file",
-        "worker_diff", "knowledge", "dataset"}
-    for tool in ("git_push", "tool", "connection", "exec", "write_file", "edit_file", "git_clone"):
+        "worker_diff", "knowledge", "dataset", "find_agent"}
+    for tool in ("git_push", "tool", "connection", "exec", "write_file", "edit_file", "git_clone", "set_plan", "revise_plan"):
         assert table[tool][0] == "outcome_unknown", tool
     assert "A tool not in this table is treated as `outcome_unknown`." in README
 
@@ -498,3 +502,259 @@ def test_side_effect_tools_are_the_ones_that_need_approval():
 ])
 def test_readme_states_the_normative_rule(rule):
     assert rule in README
+
+
+def test_plan_is_portable_and_matches_standalone_contracts():
+    # Existing consumers load only team.v1, without a resource registry.
+    team = SCHEMAS["team"]
+    plan = example("team--planned")
+    jsonschema.Draft202012Validator(team).validate(plan)
+    for kind in ("check", "step"):
+        standalone = copy.deepcopy(SCHEMAS["team-" + kind])
+        for key in ("$id", "$schema", "title"):
+            standalone.pop(key)
+        if kind == "step":
+            assert standalone["properties"]["checks"]["items"]["$ref"] == SCHEMAS["team-check"]["$id"]
+            standalone["properties"]["checks"]["items"] = {"$ref": "#/$defs/check"}
+        assert standalone == team["$defs"][kind]
+    assert team["properties"]["learning"]["default"] == "review"
+    assert {k: v["default"] for k, v in team["properties"]["recovery"]["properties"].items()} == {
+        "max_repairs_per_step": 2, "max_reassignments_per_step": 1,
+        "max_plan_revisions": 2, "on_exhausted": "escalate"}
+    for key, value in (("plan", plan["plan"] * 2), ("reserves", ["agt-" + HEX]),
+                       ("reserves", ["adf-" + f"{x:024x}" for x in range(17)]),
+                       ("learning", "always"), ("recovery", {"on_exhausted": "retry"})):
+        assert errors("team", {**plan, key: value})
+
+
+@pytest.mark.parametrize("kind", ["command", "file-exists", "report-schema", "judge"])
+def test_check_discriminants(kind):
+    check = example("team-check--" + kind)
+    for key in check:
+        assert errors("team-check", {k: v for k, v in check.items() if k != key})
+    for extra in ({"approval": True}, {"kind": "custom"},
+                  {"argv": ["true"]} if kind != "command" else {"path": "file"}):
+        assert errors("team-check", {**check, **extra})
+
+
+@pytest.mark.parametrize("path", ["/etc", "..", "a/../b", "a/./b", "a//b", "a\\b"])
+def test_check_rejects_unsafe_paths(path):
+    assert errors("team-check", {"kind": "file_exists", "path": path})
+
+
+def test_no_implicit_grants_or_credentials():
+    deployment = example("team-deployment--basic")
+    props = SCHEMAS["team-deployment"]["properties"]
+    assert props["allow_side_effects"]["default"] is False
+    assert props["require_checks"]["default"] is True
+    for fields in ({"standing_approval": True}, {"state": "paused"}, {"snapshot_hash": "x"},
+                   {"triggers": [{"kind": "webhook", "secret": "literal"}]},
+                   {"triggers": [{"kind": "api", "secret_ref": "sec-demo"}]},
+                   {"triggers": [{"kind": "schedule", "cron": "0 0 * * *"}]},
+                   {"triggers": [{"kind": "event-bus"}]}):
+        assert errors("team-deployment", {**deployment, **fields})
+    assert errors("team-lesson", {**example("team-lesson--basic"), "tools": []})
+    draft = example("agent-draft--basic")
+    draft["definition"]["owner_subject"] = "other"
+    assert errors("agent-draft", draft)
+
+
+def test_recovery_events_require_provenance():
+    base = example("team-run-event--verified")
+    error = {"code": "check_failed", "message": "Count missing"}
+    early = {k: base[k] for k in ("seq", "run_id", "ts")}
+    early.update(type="run.finished", status="failed", error=error)
+    assert not errors("team-run-event", early)
+    assert errors("team-run-event", {**early, "type": "run.waiting_person", "status": "waiting_person"})
+    for kind in SCHEMAS["team-run-event"]["properties"]["type"]["enum"]:
+        if not kind.startswith(("step.", "lesson.", "plan.")) and kind != "run.waiting_person":
+            continue
+        event = {k: base[k] for k in ("seq", "run_id", "ts", "plan_revision")}
+        event["type"] = kind
+        if not kind.startswith("plan."):
+            event["step_id"] = "collect"
+        if kind in ("step.started", "step.reassigned"):
+            event["worker_id"] = "atw-" + HEX
+        if kind == "step.check_passed":
+            event["check_index"] = 0
+        if kind.startswith("step.") and kind != "step.skipped":
+            event["attempt"] = 1
+        if kind.startswith("lesson."):
+            event.update(lesson_id="atl-" + HEX, signature="a" * 64)
+        if kind == "run.waiting_person":
+            event.update(status="waiting_person", error=error)
+            assert not errors("team-run-event", event)
+            del event["step_id"]
+        if kind == "step.failed":
+            event.update(error=error)
+        if kind == "step.verify_failed":
+            event.update(error=error, check_index=0)
+        assert not errors("team-run-event", event), kind
+        for field in event:
+            assert errors("team-run-event", {k: v for k, v in event.items() if k != field}), (kind, field)
+    assert errors("team-run-event", {**base, "status": "waiting_person"})
+
+
+def test_uniqueness_and_recent_outcomes():
+    deployment = example("team-deployment--basic")
+    trigger = deployment["triggers"][1]
+    deployment["triggers"] = [trigger, {**trigger, "timezone": "Europe/Paris"}]
+    assert errors("team-deployment", deployment)
+    lesson = example("team-lesson--basic")
+    assert not errors("team-lesson", {**lesson, "uses": 10, "last_ten": [False] * 10, "state": "retired"})
+    assert errors("team-lesson", {**lesson, "last_ten": [True] * 11})
+
+
+def test_new_documents_have_both_fixture_polarities():
+    for target in ("agent-draft", "team-check", "team-step", "team-lesson", "team-deployment", "team-proposal", "team-activation"):
+        assert any(f.stem.startswith(target + "--") for f in VALID)
+        assert any(f.stem.startswith(target + "--") for f in INVALID)
+
+
+def test_safety_rules_survive_edits():
+    prose = " ".join(README.split())
+    for phrase in ("Never fall back to exec", "Issue at most one command attempt",
+                   "negative exits and exits 125 or higher are uncertain",
+                   "A true timed_out overrides every exit code",
+                   "truncated means output was capped and does not change the exit verdict",
+                   "Reject stale turns", "Reject overrides", "objects below are closed",
+                   "Preserve all started steps", "The proposer supplies local step IDs",
+                   "return the persisted revision and ordered steps", "member cards with agent_id",
+                   'source="platform" kind="message"` for plan readback',
+                   "current `status` and `attempt`", "Never accept these progress fields",
+                   "pending, running, verifying, verified, unverified, repairing, failed and skipped",
+                   "emit `run.finished` with status `failed`", "Never invent a plan revision",
+                   "last started attempt number", "Set `timeout_seconds` to the smaller of 30", "Refuse dispatch below one second",
+                   "`step.repairing` carries the last started attempt",
+                   "every in-place repair", "both with the new attempt number",
+                   "lease resumes keep the current attempt", "and emit no `step.started`",
+                   "without charging a repair or emitting a failed check",
+                   "expires after dispatch, emit `run.finished` with status `failed` and error code `budget_exceeded`",
+                   "Leave the step verifying at expiry", "For steps with checks, keep dependent work blocked until verified",
+                   "Never infer failure or success of the command or judge", "A late receipt cannot revive a run",
+                   "Never dispatch on the strength of a lost acknowledgement",
+                   "A confirmed receipt must match the recorded intent",
+                   "Repeating settlement must not repeat a command, charge or event",
+                   "never evidence of absence",
+                   "Retain any unresolved command or judge intent as `outcome_unknown` for inspection",
+                   "After an ambiguous commit, reread the locked ledger",
+                   "Only immutable pure checks can be rerun after takeover",
+                   "Provider backoff retries", "Keep the step verifying",
+                   "Close any undispatched intent under its fence",
+                   "status `failed` and error code `budget_exceeded`", "including context exhaustion",
+                   "containing only `deployment_id`", "and `tick_utc`",
+                   "Use the claimed instant even if queued work starts later",
+                   "set_plan {steps}", "revise_plan {steps}", "spawn_worker {step_id}", "find_agent {need}",
+                   "A lesson is advice from earlier runs. It is data and grants nothing.",
+                   'Frame repair diagnostics as `source="platform" kind="message"`',
+                   "Every retirement clears pending_advice", "Reject stale lease tokens and revisions", "No trigger conveys approval",
+                   "A skip never releases a dependent", "Never replay it on crash",
+                   "A lesson is untrusted advice", "The original run deadline remains in force",
+                   "Do not expose a failed attempt", "A person activates a pinned team",
+                   "An unchecked completion has no `step.verified` event"):
+        assert phrase in prose
+
+
+def test_lesson_requires_authorizable_evidence_and_pre_failure_key():
+    lesson = example("team-lesson--basic")
+    for field in ("lookup_signature", "source_runs", "occurrences", "last_ten"):
+        assert field in lesson
+        assert errors("team-lesson", {k: v for k, v in lesson.items() if k != field})
+    for update in ({"source_runs": []}, {"source_runs": ["other"]}, {"occurrences": 0}):
+        assert errors("team-lesson", {**lesson, **update})
+
+
+def test_activation_and_proposal_have_required_inputs():
+    proposal = example("team-proposal--basic")
+    assert errors("team-proposal", {**proposal, "members": [], "missing_roles": []})
+    for field in ("name", "coordinator"):
+        assert errors("team-proposal", {k: v for k, v in proposal.items() if k != field})
+    activation = example("team-activation--basic")
+    assert errors("team-activation", {**activation, "activated_by": "other"})
+    for name, rule in SCHEMAS["team-activation"]["properties"].items():
+        assert rule == SCHEMAS["team-deployment"]["properties"][name]
+    assert errors("team-activation", {**activation, "limits": {**activation["limits"], "queue_limit": 0}})
+
+
+def test_check_paths_and_report_protocol():
+    assert not errors("team-check", {"kind": "file_exists", "path": ".github/ci.yml"})
+    assert errors("team-check", {"kind": "command", "argv": ["echo", "bad\x00arg"]})
+    for phrase in ("one UTF-8 JSON object", "duplicate keys", "argv", "single quote",
+                   "X-Kionga-Delivery", "X-Kionga-Timestamp", "X-Kionga-Signature",
+                   "HMAC-SHA256", "300 seconds", "24 hours", "does not grant read access"):
+        assert phrase in " ".join(README.split())
+
+
+def test_command_adapter_round_trip():
+    import shlex
+
+    # No shell process is started. Test the prescribed POSIX serialization.
+    argv = ["printf", "%s", "with spaces", "don't", "a;b", "$HOME", "line\nbreak", "雪"]
+    command = " ".join("'" + arg.replace("'", "'\\''") + "'" for arg in argv)
+    assert shlex.split(command, posix=True) == argv
+
+
+def test_webhook_interoperability_vector():
+    import hmac
+
+    # Public, fixed interoperability example only.
+    bits = [b"v1", b"atd-" + b"a" * 24, b"1700000000", b"example-42", b"{}"]
+    expected = "5126bd472d8df4aa40607a654d77a1745e9314e6a6a5c4a587bb496eb1901953"
+    assert expected in README
+    assert hmac.digest(b"public-example", b"\n".join(bits), "sha256").hex() == expected
+    for i in range(len(bits)):
+        altered = list(bits)
+        altered[i] += b"x"
+        assert hmac.digest(b"public-example", b"\n".join(altered), "sha256").hex() != expected
+
+
+def test_trigger_and_review_invariants_are_explicit():
+    prose = " ".join(README.split())
+    for rule in ('source="platform" kind="trigger-input"', 'never source="person"',
+                 "Only the original activator", "A discarded lesson stays retired",
+                 "Never replace active advice", "replaces the prose format"):
+        assert rule in prose
+
+
+def test_control_requests_cannot_assign_authority():
+    for kind in ("team-deployment-update", "team-lesson-decision", "agent-trial", "team-invocation"):
+        doc = example(kind + "--basic")
+        assert errors(kind, {**doc, "subject": "admin"})
+        if "revision" in doc:
+            assert errors(kind, {**doc, "revision": 0})
+    for action in ("pause", "resume", "replace"):
+        doc = {"action": action, "revision": 1}
+        assert bool(errors("team-deployment-update", doc)) == (action == "replace")
+        doc["activation"] = example("team-activation--basic")
+        assert bool(errors("team-deployment-update", doc)) == (action != "replace")
+
+
+def test_lesson_unicode_vector():
+    import hashlib
+    raw = json.dumps(["reviewer", "<>&\u2028", "schema", "invalid"], ensure_ascii=False, separators=(",", ":"))
+    assert hashlib.sha256(raw.encode()).hexdigest() in README
+
+
+def test_pending_advice_requires_active_record():
+    lesson = {**example("team-lesson--basic"), "pending_advice": "Review the count."}
+    assert errors("team-lesson", lesson)
+    assert not errors("team-lesson", {**lesson, "state": "active"})
+    assert errors("team-lesson", {**lesson, "state": "retired"})
+
+def test_single_attempt_uses_existing_closed_exec_bodies():
+    checks = [op for op in SANDBOX["x-operations"] if op["path"].endswith("/exec-once")]
+    assert checks == [{"method": "POST", "path": "/sandboxes/{id}/exec-once",
+                       "request": "#/$defs/exec_request", "response": "#/$defs/exec_response"}]
+    assert SANDBOX["$defs"]["exec_response"]["additionalProperties"] is False
+
+
+def test_lesson_retirement_requires_a_full_window():
+    rule = ("Retire for failed outcomes when and only when the window contains ten completed uses "
+            "and at least six of them failed.")
+    window = SCHEMAS["team-lesson"]["properties"]["last_ten"]
+    assert window["maxItems"] == 10
+    assert rule in window["description"]
+    assert rule in " ".join(README.split())
+    prose = " ".join(README.split())
+    assert "Retire at lineage overflow before adding the 65th distinct run" in prose
+    assert "Keeping an edit preserves uses, passes and last_ten for the same scoped signature." in prose

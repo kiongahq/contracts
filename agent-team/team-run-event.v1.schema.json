@@ -29,7 +29,21 @@
         "worker.retrying",
         "worker.waiting_approval",
         "worker.message",
-        "worker.finished"
+        "worker.finished",
+        "plan.set",
+        "plan.revised",
+        "step.started",
+        "step.verifying",
+        "step.verified",
+        "step.verify_failed",
+        "step.repairing",
+        "step.reassigned",
+        "step.failed",
+        "step.skipped",
+        "run.waiting_person",
+        "lesson.proposed",
+        "lesson.applied",
+        "step.check_passed"
       ]
     },
     "run_id": {
@@ -73,7 +87,8 @@
         "waiting_retry",
         "waiting_approval",
         "idle",
-        "completed"
+        "completed",
+        "waiting_person"
       ],
       "description": "The run status on run.* events, the worker status on worker.* events."
     },
@@ -164,6 +179,28 @@
           "maxLength": 500
         }
       }
+    },
+    "step_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+    },
+    "plan_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "lesson_id": {
+      "type": "string",
+      "pattern": "^atl-[a-f0-9]{24}$"
+    },
+    "signature": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "check_index": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 7
     }
   },
   "allOf": [
@@ -368,5 +405,216 @@
         }
       }
     }
-  ]
+  ],
+  "if": {
+    "properties": {
+      "type": {
+        "enum": [
+          "plan.set",
+          "plan.revised",
+          "step.started",
+          "step.verifying",
+          "step.verified",
+          "step.verify_failed",
+          "step.repairing",
+          "step.reassigned",
+          "step.failed",
+          "step.skipped",
+          "run.waiting_person",
+          "lesson.proposed",
+          "lesson.applied",
+          "step.check_passed"
+        ]
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "plan_revision"
+    ],
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "enum": [
+                "step.started",
+                "step.verifying",
+                "step.verified",
+                "step.verify_failed",
+                "step.repairing",
+                "step.reassigned",
+                "step.failed",
+                "step.check_passed"
+              ]
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "step_id",
+            "attempt"
+          ]
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "const": "step.verify_failed"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "error",
+            "check_index"
+          ]
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "enum": [
+                "lesson.proposed",
+                "lesson.applied"
+              ]
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "step_id",
+            "lesson_id",
+            "signature"
+          ]
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "const": "run.waiting_person"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "status",
+            "error"
+          ]
+        },
+        "else": {
+          "not": {
+            "required": [
+              "status"
+            ]
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "const": "step.skipped"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "step_id"
+          ]
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "const": "step.check_passed"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "check_index"
+          ]
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "enum": [
+                "step.started",
+                "step.reassigned"
+              ]
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "worker_id"
+          ]
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "type": {
+              "const": "step.failed"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "error"
+          ]
+        }
+      }
+    ],
+    "properties": {
+      "status": {
+        "const": "waiting_person"
+      }
+    }
+  },
+  "else": {
+    "not": {
+      "anyOf": [
+        {
+          "required": [
+            "step_id"
+          ]
+        },
+        {
+          "required": [
+            "plan_revision"
+          ]
+        },
+        {
+          "required": [
+            "lesson_id"
+          ]
+        },
+        {
+          "required": [
+            "signature"
+          ]
+        },
+        {
+          "required": [
+            "check_index"
+          ]
+        }
+      ]
+    },
+    "properties": {
+      "status": {
+        "not": {
+          "const": "waiting_person"
+        }
+      }
+    }
+  }
 }

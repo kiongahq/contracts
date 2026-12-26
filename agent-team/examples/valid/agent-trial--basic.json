@@ -1,0 +1,9 @@
+{
+  "definition": {
+    "name": "reviewer",
+    "description": "Review evidence.",
+    "instructions": "Report gaps.",
+    "tools": []
+  },
+  "question": "Can you review this?"
+}

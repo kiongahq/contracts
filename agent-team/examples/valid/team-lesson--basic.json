@@ -1,0 +1,17 @@
+{
+  "id": "atl-aaaaaaaaaaaaaaaaaaaaaaaa",
+  "project_id": "prj-demo",
+  "team_id": "atm-aaaaaaaaaaaaaaaaaaaaaaaa",
+  "revision": 1,
+  "signature": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "advice": "Include the record count.",
+  "state": "proposed",
+  "uses": 0,
+  "passes": 0,
+  "lookup_signature": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "source_runs": [
+    "atr-aaaaaaaaaaaaaaaaaaaaaaaa"
+  ],
+  "occurrences": 1,
+  "last_ten": []
+}

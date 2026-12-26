@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "$id": "https://kionga.dev/schemas/agent-team/team-deployment-update/v1.json",
+  "title": "Deployment control",
+  "required": [
+    "revision",
+    "action"
+  ],
+  "properties": {
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "action": {
+      "enum": [
+        "pause",
+        "resume",
+        "replace"
+      ]
+    },
+    "activation": {
+      "$ref": "https://kionga.dev/schemas/agent-team/team-activation/v1.json"
+    }
+  },
+  "if": {
+    "properties": {
+      "action": {
+        "const": "replace"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "activation"
+    ]
+  },
+  "else": {
+    "not": {
+      "required": [
+        "activation"
+      ]
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "source": "template",
+  "members": [],
+  "missing_roles": [
+    {
+      "display_name": "Reviewer",
+      "definition": {
+        "name": "reviewer",
+        "description": "Review evidence.",
+        "instructions": "Report gaps.",
+        "tools": []
+      },
+      "source": "template",
+      "authority": {
+        "allowed": [],
+        "denied": [
+          "External actions"
+        ],
+        "approval": []
+      }
+    }
+  ],
+  "orchestration": "adaptive",
+  "plan": [
+    {
+      "title": "Review",
+      "agent_name": "reviewer",
+      "task": "Check findings.",
+      "checks": [
+        {
+          "kind": "report_schema",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "count"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ]
+    }
+  ],
+  "name": "review-panel",
+  "coordinator": {
+    "instructions": "Review the evidence and summarize."
+  }
+}

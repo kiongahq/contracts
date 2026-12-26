@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kionga.dev/schemas/agent-team/team-check/v1.json",
+  "title": "One server-defined verification check",
+  "type": "object",
+  "required": [
+    "kind"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "enum": [
+        "command",
+        "file_exists",
+        "report_schema",
+        "judge"
+      ]
+    },
+    "argv": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512,
+        "pattern": "\\S",
+        "not": {
+          "pattern": "\\x00"
+        }
+      },
+      "minItems": 1,
+      "maxItems": 32
+    },
+    "path": {
+      "type": "string",
+      "pattern": "^([a-zA-Z0-9_-]|\\.[a-zA-Z0-9_-])[a-zA-Z0-9_.-]*(/([a-zA-Z0-9_-]|\\.[a-zA-Z0-9_-])[a-zA-Z0-9_.-]*)*$",
+      "maxLength": 256
+    },
+    "schema": {
+      "type": "object",
+      "required": [
+        "type",
+        "properties",
+        "required",
+        "additionalProperties"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "object"
+        },
+        "properties": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 32,
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "enum": [
+                  "string",
+                  "integer",
+                  "number",
+                  "boolean"
+                ]
+              }
+            }
+          }
+        },
+        "required": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "additionalProperties": {
+          "const": false
+        }
+      }
+    },
+    "rubric": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "pattern": "\\S"
+    },
+    "threshold": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "command"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "argv"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "path"
+              ]
+            },
+            {
+              "required": [
+                "schema"
+              ]
+            },
+            {
+              "required": [
+                "rubric"
+              ]
+            },
+            {
+              "required": [
+                "threshold"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "file_exists"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "path"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "argv"
+              ]
+            },
+            {
+              "required": [
+                "schema"
+              ]
+            },
+            {
+              "required": [
+                "rubric"
+              ]
+            },
+            {
+              "required": [
+                "threshold"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "report_schema"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "schema"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "argv"
+              ]
+            },
+            {
+              "required": [
+                "path"
+              ]
+            },
+            {
+              "required": [
+                "rubric"
+              ]
+            },
+            {
+              "required": [
+                "threshold"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "judge"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "rubric",
+          "threshold"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "argv"
+              ]
+            },
+            {
+              "required": [
+                "path"
+              ]
+            },
+            {
+              "required": [
+                "schema"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

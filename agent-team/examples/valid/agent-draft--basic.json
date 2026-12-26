@@ -1,0 +1,17 @@
+{
+  "display_name": "Reviewer",
+  "definition": {
+    "name": "reviewer",
+    "description": "Review evidence.",
+    "instructions": "Report gaps.",
+    "tools": []
+  },
+  "source": "template",
+  "authority": {
+    "allowed": [],
+    "denied": [
+      "External actions"
+    ],
+    "approval": []
+  }
+}

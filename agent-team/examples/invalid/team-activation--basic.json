@@ -1,0 +1,31 @@
+{
+  "target": "team-activation",
+  "why": "The caller cannot supply the activator.",
+  "path": "$",
+  "message": "Additional properties",
+  "document": {
+    "team_id": "atm-aaaaaaaaaaaaaaaaaaaaaaaa",
+    "team_revision": 2,
+    "triggers": [
+      {
+        "kind": "api"
+      },
+      {
+        "kind": "schedule",
+        "cron": "0 8 * * *",
+        "timezone": "UTC"
+      },
+      {
+        "kind": "webhook",
+        "secret_ref": "sec-example"
+      }
+    ],
+    "limits": {
+      "concurrent": 1,
+      "on_busy": "skip",
+      "runs_per_day": 4,
+      "tokens_per_day": 10000
+    },
+    "activated_by": "someone"
+  }
+}
